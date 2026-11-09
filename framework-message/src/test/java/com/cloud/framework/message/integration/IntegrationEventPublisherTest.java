@@ -3,6 +3,7 @@ package com.cloud.framework.message.integration;
 import com.cloud.framework.kernel.error.FrameworkException;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -33,6 +34,17 @@ class IntegrationEventPublisherTest {
         publisher.publishAll(List.of(first, second));
 
         assertThat(published).containsExactly(first, second);
+    }
+
+    @Test
+    void shouldRejectNullBatchElementBeforePublishingAnyEvent() {
+        List<IntegrationEvent> published = new ArrayList<>();
+        IntegrationEventPublisher publisher = published::add;
+
+        assertThatThrownBy(() -> publisher.publishAll(Arrays.asList(new TestEvent("first"), null)))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
+        assertThat(published).isEmpty();
     }
 
     private record TestEvent(String getEventId) implements IntegrationEvent {

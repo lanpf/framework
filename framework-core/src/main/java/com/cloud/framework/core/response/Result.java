@@ -3,6 +3,7 @@ package com.cloud.framework.core.response;
 import com.cloud.framework.kernel.error.BaseException;
 import com.cloud.framework.kernel.error.Error;
 import com.cloud.framework.kernel.error.FrameworkException;
+import com.cloud.framework.kernel.validation.Require;
 
 /**
  * API response envelope retaining the original payload reference without taking ownership of its state.
@@ -44,10 +45,12 @@ public record Result<T>(String code, String message, T data) implements BaseResu
     }
 
     public static <T> Result<T> failure(Error error) {
+        Require.notNull(error, "error must not be null");
         return failure(error.errorCode(), error.errorMessage());
     }
 
     public static <T> Result<T> failure(BaseException exception) {
+        Require.notNull(exception, "exception must not be null");
         return failure(exception.getErrorCode(), exception.getMessage());
     }
 }

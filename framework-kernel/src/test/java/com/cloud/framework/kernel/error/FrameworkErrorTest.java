@@ -3,6 +3,7 @@ package com.cloud.framework.kernel.error;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 
 class FrameworkErrorTest {
@@ -53,6 +54,39 @@ class FrameworkErrorTest {
                 .isInstanceOf(FrameworkException.class)
                 .hasFieldOrPropertyWithValue("errorCode", FrameworkError.ILLEGAL_ARGUMENT.errorCode())
                 .hasMessage("error must not be null");
+        assertThatThrownBy(() -> new FrameworkException(null, new IllegalStateException()))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("error must not be null");
+    }
+
+    @Test
+    void shouldKeepCauseAndErrorCodeWhenWrappingAnException() {
+        Throwable cause = new IllegalStateException("broken");
+        FrameworkException exception = new FrameworkException(FrameworkError.ILLEGAL_STATE, cause);
+
+        assertThat(exception).hasCause(cause).hasMessage(FrameworkError.ILLEGAL_STATE.errorMessage());
+        assertThat(exception.getErrorCode()).isEqualTo("100002");
+    }
+
+    @Test
+    void shouldFormatErrorCodesWithAsciiDigitsUnderAnyLocale() {
+        Locale previous = Locale.getDefault(Locale.Category.FORMAT);
+        try {
+            Locale.setDefault(Locale.Category.FORMAT, Locale.forLanguageTag("ar-EG"));
+            assertThat(FrameworkError.INTERNAL_ERROR.errorCode()).isEqualTo("100000");
+            assertThat(FrameworkException.illegalArgument().getErrorCode()).isEqualTo("100001");
+        } finally {
+            Locale.setDefault(Locale.Category.FORMAT, previous);
+        }
+    }
+
+    @Test
+    void shouldRejectMissingPrefixNamespace() {
+        assertThatThrownBy(() -> new ErrorCodePrefix(null, 0))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("namespace must not be null");
     }
 
     @Test

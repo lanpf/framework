@@ -3,6 +3,9 @@ package com.cloud.framework.core.response;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.cloud.framework.core.request.RequestError;
+import com.cloud.framework.kernel.error.BaseException;
+import com.cloud.framework.kernel.error.Error;
 import com.cloud.framework.kernel.error.FrameworkError;
 import com.cloud.framework.kernel.error.FrameworkException;
 import java.util.List;
@@ -76,5 +79,33 @@ class ResultTest {
 
         assertThat(result.data()).isNull();
         assertThat(result.isSuccess()).isFalse();
+    }
+
+    @Test
+    void shouldPreserveOriginalErrorCodesAndMessagesInBothResponseTypes() {
+        FrameworkException exception = FrameworkException.illegalState("executor is closed");
+
+        assertThat(Result.failure(RequestError.REQUEST_INVALID))
+                .isEqualTo(Result.failure("100020", RequestError.REQUEST_INVALID.errorMessage()));
+        assertThat(PageResult.failure(RequestError.REQUEST_INVALID))
+                .isEqualTo(PageResult.failure("100020", RequestError.REQUEST_INVALID.errorMessage()));
+        assertThat(Result.failure(exception)).isEqualTo(Result.failure("100002", "executor is closed"));
+        assertThat(PageResult.failure(exception)).isEqualTo(PageResult.failure("100002", "executor is closed"));
+    }
+
+    @Test
+    void shouldRejectMissingErrorOrExceptionInBothResponseTypes() {
+        assertThatThrownBy(() -> Result.failure((Error) null))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
+        assertThatThrownBy(() -> Result.failure((BaseException) null))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
+        assertThatThrownBy(() -> PageResult.failure((Error) null))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
+        assertThatThrownBy(() -> PageResult.failure((BaseException) null))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
     }
 }

@@ -26,6 +26,7 @@ public class DefaultLockExecutor implements LockExecutor {
         Require.notNull(context, "context must not be null");
         Require.notNull(callable, "callable must not be null");
         Lock lock = lockProvider.obtain(context.lockNames());
+        Require.state(lock != null, "lockProvider must return a lock");
         if (!tryLock(lock, context.waitTime())) {
             return Optional.empty();
         }

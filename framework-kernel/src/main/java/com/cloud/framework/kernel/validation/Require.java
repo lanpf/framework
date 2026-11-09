@@ -32,7 +32,7 @@ public final class Require {
         if (error == null) {
             throw FrameworkException.illegalArgument("error supplier must not be null");
         }
-        return Optional.ofNullable(value).filter(condition).orElseThrow(error);
+        return Optional.ofNullable(value).filter(condition).orElseThrow(() -> suppliedException(error));
     }
 
     public static void state(boolean condition, String errorMessage) {
@@ -44,11 +44,7 @@ public final class Require {
             throw FrameworkException.illegalArgument("error supplier must not be null");
         }
         if (!condition) {
-            FrameworkException exception = error.get();
-            if (exception == null) {
-                throw FrameworkException.illegalArgument("error supplier must not return null");
-            }
-            throw exception;
+            throw suppliedException(error);
         }
     }
 
@@ -159,7 +155,7 @@ public final class Require {
         Set<T> indexed = new LinkedHashSet<>();
         noNulls(values, error).forEach(value -> {
             if (!indexed.add(value)) {
-                throw error.get();
+                throw suppliedException(error);
             }
         });
         return indexed;
@@ -191,10 +187,18 @@ public final class Require {
         noNulls(values, error).forEach(value -> {
             K key = notNull(keyMapper.apply(value), error);
             if (indexed.putIfAbsent(key, value) != null) {
-                throw error.get();
+                throw suppliedException(error);
             }
         });
         return indexed;
+    }
+
+    private static BaseException suppliedException(Supplier<? extends BaseException> error) {
+        BaseException exception = error.get();
+        if (exception == null) {
+            throw FrameworkException.illegalArgument("error supplier must not return null");
+        }
+        return exception;
     }
 
     private Require() {

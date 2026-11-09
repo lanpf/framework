@@ -3,6 +3,7 @@ package com.cloud.framework.id;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.cloud.framework.kernel.error.FrameworkException;
 import org.junit.jupiter.api.Test;
 
 class LongIdGeneratorTest {
@@ -16,10 +17,11 @@ class LongIdGeneratorTest {
     }
 
     @Test
-    void shouldFailFastWhenGeneratorReturnsNull() {
+    void shouldRejectNullGeneratedIdAsIllegalState() {
         LongIdGenerator generator = name -> null;
 
         assertThatThrownBy(() -> generator.nextLongId("order"))
-                .isInstanceOf(NullPointerException.class);
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100002");
     }
 }

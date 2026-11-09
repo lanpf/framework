@@ -21,7 +21,7 @@ public abstract class BaseException extends RuntimeException {
     }
 
     protected BaseException(Error error, Throwable cause) {
-        this(error, error.errorMessage(), cause);
+        this(error, requireError(error).errorMessage(), cause);
     }
 
     public String getErrorCode() {

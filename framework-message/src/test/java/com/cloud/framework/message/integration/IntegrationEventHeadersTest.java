@@ -1,10 +1,12 @@
 package com.cloud.framework.message.integration;
 
+import com.cloud.framework.kernel.error.FrameworkException;
 import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class IntegrationEventHeadersTest {
 
@@ -17,6 +19,13 @@ class IntegrationEventHeadersTest {
         assertEquals("person.changed", headers.get(IntegrationEventMessageHeaders.EVENT_TYPE));
         assertEquals("person-1", headers.get(IntegrationEventMessageHeaders.AGGREGATE_ID));
         assertEquals("person", headers.get(IntegrationEventMessageHeaders.AGGREGATE_TYPE));
+    }
+
+    @Test
+    void shouldRejectMissingEventBeforeReadingHeaders() {
+        FrameworkException exception = assertThrows(FrameworkException.class, () -> IntegrationEventHeaders.from(null));
+
+        assertEquals("100001", exception.getErrorCode());
     }
 
     private static class TestIntegrationEvent implements IntegrationEvent {

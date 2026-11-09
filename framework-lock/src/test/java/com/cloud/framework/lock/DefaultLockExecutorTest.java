@@ -62,6 +62,20 @@ class DefaultLockExecutorTest {
     }
 
     @Test
+    void shouldRejectNullLockFromProviderBeforeRunningCallback() {
+        DefaultLockExecutor executor = new DefaultLockExecutor(lockNames -> null);
+        AtomicBoolean callbackCalled = new AtomicBoolean();
+
+        FrameworkException exception = assertThrows(FrameworkException.class,
+                () -> executor.execute(new LockContext("create-order"), () -> {
+                    callbackCalled.set(true);
+                }));
+
+        assertEquals("100002", exception.getErrorCode());
+        assertFalse(callbackCalled.get());
+    }
+
+    @Test
     void shouldRejectNullContext() {
         DefaultLockExecutor executor = new DefaultLockExecutor(lockNames -> new ReentrantLock());
         Callable<String> callback = () -> "created";

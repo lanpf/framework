@@ -11,6 +11,7 @@ public interface IntegrationEventPublisher {
 
     default void publishAll(@NotEmpty List<? extends IntegrationEvent> events) {
         Require.notEmpty(events, "events must not be null or empty");
+        Require.noNulls(events, "events must not contain null elements");
         events.forEach(this::publish);
     }
 }

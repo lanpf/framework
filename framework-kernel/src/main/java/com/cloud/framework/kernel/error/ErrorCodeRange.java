@@ -1,6 +1,7 @@
 package com.cloud.framework.kernel.error;
 
 import java.io.Serializable;
+import java.util.Locale;
 
 public interface ErrorCodeRange extends Serializable {
     int CODE_DIGITS = 6;
@@ -31,7 +32,7 @@ public interface ErrorCodeRange extends Serializable {
 
     default String format(int code) {
         assertContains(code);
-        return String.format("%0" + CODE_DIGITS + "d", code);
+        return String.format(Locale.ROOT, "%0" + CODE_DIGITS + "d", code);
     }
 
     static void assertLocalCode(int localCode) {

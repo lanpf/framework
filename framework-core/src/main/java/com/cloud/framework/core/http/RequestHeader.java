@@ -58,9 +58,10 @@ public enum RequestHeader {
         if (headerName == null) {
             return null;
         }
-        if (headerName.length() <= MAX_NAME_LENGTH && headerName.matches(NAME_TOKEN)) {
-            return headerName.toLowerCase(Locale.ROOT);
-        }
-        throw FrameworkException.illegalArgument();
+        return Require.satisfies(
+                headerName,
+                name -> name.length() <= MAX_NAME_LENGTH && name.matches(NAME_TOKEN),
+                FrameworkException::illegalArgument
+        ).toLowerCase(Locale.ROOT);
     }
 }

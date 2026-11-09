@@ -1,7 +1,9 @@
 package com.cloud.framework.core.naming;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.cloud.framework.kernel.error.FrameworkException;
 import org.junit.jupiter.api.Test;
 
 class NamespacedResourceNameResolverTest {
@@ -24,5 +26,12 @@ class NamespacedResourceNameResolverTest {
     @Test
     void shouldExposeDelimiterThroughContract() {
         assertThat(resolver.delimiter()).isEqualTo(ResourceNameResolver.DELIMITER);
+    }
+
+    @Test
+    void shouldRejectMissingNamespaceResolverAtConstruction() {
+        assertThatThrownBy(() -> new NamespacedResourceNameResolver(null, () -> "order-service"))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
     }
 }

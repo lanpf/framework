@@ -245,6 +245,24 @@ class RequireTest {
     }
 
     @Test
+    void shouldRejectNullExceptionsReturnedForInvalidArguments() {
+        Supplier<BaseException> error = () -> null;
+
+        assertThatThrownBy(() -> Require.notNull(null, error))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("error supplier must not return null");
+        assertThatThrownBy(() -> Require.noDuplicates(List.of("a", "a"), error))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("error supplier must not return null");
+        assertThatThrownBy(() -> Require.noDuplicates(List.of("a", "b"), String::length, error))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("error supplier must not return null");
+    }
+
+    @Test
     void shouldRejectNullAndUnsatisfiedValuesWithSuppliedException() {
         TestException failure = new TestException("rejected");
 

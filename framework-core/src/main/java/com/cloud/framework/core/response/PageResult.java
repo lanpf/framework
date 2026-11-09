@@ -3,6 +3,7 @@ package com.cloud.framework.core.response;
 import com.cloud.framework.kernel.error.BaseException;
 import com.cloud.framework.kernel.error.Error;
 import com.cloud.framework.kernel.error.FrameworkException;
+import com.cloud.framework.kernel.validation.Require;
 import com.cloud.framework.core.util.NullSafe;
 
 import java.util.List;
@@ -55,10 +56,12 @@ public record PageResult<T>(String code, String message, List<T> data, Long tota
     }
 
     public static <T> PageResult<T> failure(Error error) {
+        Require.notNull(error, "error must not be null");
         return failure(error.errorCode(), error.errorMessage());
     }
 
     public static <T> PageResult<T> failure(BaseException exception) {
+        Require.notNull(exception, "exception must not be null");
         return failure(exception.getErrorCode(), exception.getMessage());
     }
 }
