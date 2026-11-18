@@ -4,11 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-class SubjectTypeTest {
+class SessionTypeTest {
 
     @Test
     void shouldDistinguishHostAndBrowserSessions() {
-        assertThat(SubjectType.values())
+        assertThat(SessionType.values())
                 .extracting(Enum::name)
                 .containsExactly("HOST_SESSION", "BROWSER_SESSION");
     }

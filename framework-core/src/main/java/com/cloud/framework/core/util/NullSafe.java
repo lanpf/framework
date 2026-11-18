@@ -48,6 +48,10 @@ public final class NullSafe {
         return copyToList(values, error, null);
     }
 
+    public static <T> List<T> copyToList(Collection<T> values, Consumer<T> consumer) {
+        return copyToList(values, null, consumer);
+    }
+
     public static <T> List<T> copyToList(Collection<T> values, Supplier<BaseException> error, Consumer<T> consumer) {
         if (values == null) {
             return List.of();
@@ -64,6 +68,10 @@ public final class NullSafe {
         return copyToSet(values, error, null);
     }
 
+    public static <T> Set<T> copyToSet(Collection<T> values, Consumer<T> consumer) {
+        return copyToSet(values, null, consumer);
+    }
+
     public static <T> Set<T> copyToSet(Collection<T> values, Supplier<BaseException> error, Consumer<T> consumer) {
         if (values == null) {
             return Set.of();
@@ -78,6 +86,10 @@ public final class NullSafe {
 
     public static <T> Set<T> copyToOrderedSet(Collection<T> values, Supplier<BaseException> error) {
         return copyToOrderedSet(values, error, null);
+    }
+
+    public static <T> Set<T> copyToOrderedSet(Collection<T> values, Consumer<T> consumer) {
+        return copyToOrderedSet(values, null, consumer);
     }
 
     public static <T> Set<T> copyToOrderedSet(Collection<T> values, Supplier<BaseException> error, Consumer<T> consumer) {
@@ -110,6 +122,10 @@ public final class NullSafe {
         return copyToMap(values, error, null);
     }
 
+    public static <K, V> Map<K, V> copyToMap(Map<K, V> values, BiConsumer<K, V> consumer) {
+        return copyToMap(values, null, consumer);
+    }
+
     public static <K, V> Map<K, V> copyToMap(Map<K, V> values, Supplier<BaseException> error, BiConsumer<K, V> consumer) {
         if (values == null) {
             return Map.of();
@@ -124,6 +140,10 @@ public final class NullSafe {
 
     public static <K, V> Map<K, V> copyToOrderedMap(Map<K, V> values, Supplier<BaseException> error) {
         return copyToOrderedMap(values, error, null);
+    }
+
+    public static <K, V> Map<K, V> copyToOrderedMap(Map<K, V> values, BiConsumer<K, V> consumer) {
+        return copyToOrderedMap(values, null, consumer);
     }
 
     public static <K, V> Map<K, V> copyToOrderedMap(Map<K, V> values, Supplier<BaseException> error, BiConsumer<K, V> consumer) {

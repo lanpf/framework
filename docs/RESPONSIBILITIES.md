@@ -34,15 +34,16 @@
 
 ### `framework-core`
 
-- 提供通用请求与响应、分页请求、入口客户端上下文请求、请求头契约、Web 入站错误、命名空间与资源命名、REST 客户端属性和 MapStruct 公共配置等基础能力。
-- 请求契约：`Request` 是请求类型标记接口。`request.AppRequest` 承载 `appId`（必填）、`appPlatform`、`appVersion`，分别消费 `X-App-Id`、`X-App-Platform`、`X-App-Version`。`ClientContext` 独立声明必填 `clientId`，消费 `X-Client-Id`；`AuthenticatedSessionContext` 声明必填 `userId`、`sessionId`。框架提供 `ClientAppRequest`、`AuthenticatedSessionAppRequest`、`AuthenticatedSessionClientAppRequest`，按需组合 Client 和认证会话，不要求普通 App 请求必须有 Client。旧 ClientRequest/ChannelContext 命名直接迁移，不保留 Header 别名。
-- 上下文绑定：Web starter 在请求体反序列化后、`@Valid`/`@Validated` 校验前，用受保护 Header 覆盖上述字段；缺失 Header 也覆盖为 null，不保留 body 声明。App/Client/会话身份由 gateway 验证，框架只消费已建立的 Header 契约，不依赖 gateway 的领域对象。业务目标与入口上下文需使用不同属性，如 `targetAppId` 与 `appId`。
-- 请求头契约：通用请求头名称由 `RequestHeader` 统一声明；`SubjectType` 表达受入口层写入的认证主体类型（`HOST_SESSION`、`BROWSER_SESSION`），区分宿主登录会话与受限浏览器会话。下游不得把缺失或未知的主体类型默认解释为宿主会话。
-- `http.RequestHeader` 是通用 HTTP 请求头契约枚举，当前 App/Client/Subject/Session 与签名字段由它统一声明，元数据为 headerName 与 HeaderType。线上字符串使用 `headerName()`；`normalizeName(name)` 验证 HTTP token 后生成小写比较键，不修剪空白，非法名称抛 FrameworkException；`fromName(name)` 按该规则查找，null 或合法未知名称返回空；`fromType(type)` 返回对应分类的不可变集合。可信取值、清除和转发规则由 [gateway](../../gateway/docs/RESPONSIBILITIES.md) 负责，不下沉到框架；消费方需独立迁移和重新编译。
-- 分页契约：分页 API 请求通过 `Pagination` 组合分页能力（默认页码 1、默认页大小 20、页大小上限 200）；只有分页字段时可直接使用 `PageQueryRequest`，同时具有 Client、Channel 或业务条件时由请求类型自行实现该接口，不以分页类作为共同父类。`PageQuery` 是接口层完成默认值解析后交给 application、repository 和 persistence 使用的不可变分页条件，提供 `offset()`、`zeroBasedPageNo()` 换算；非法页码或页大小直接拒绝，不做静默纠正。
+- 提供请求、响应、分页、HTTP 请求头、命名空间与资源命名等基础契约，以及 REST 客户端参数和 MapStruct 公共配置。
+- `Request` 是请求类型的标记接口。`AppRequest` 承载必填的 `appId` 和可选的 `appPlatform`、`appVersion`，分别对应 `X-App-Id`、`X-App-Platform`、`X-App-Version`。`ClientContext` 声明必填的 `clientId`，对应 `X-Client-Id`。`AuthenticatedSessionContext` 声明必填的 `userId` 和 `sessionId`，分别对应 `X-User-Id` 和 `X-Session-Id`。请求按需使用 `ClientAppRequest`、`AuthenticatedSessionAppRequest` 或 `AuthenticatedSessionClientAppRequest` 组合这些上下文。
+- Web starter 在请求体反序列化后、参数校验前，从受保护的请求头绑定上述上下文字段。请求头缺失时，对应字段也会覆盖为 `null`。`framework-core` 定义共享契约，Gateway 负责验证入口上下文、清除外部声明并按策略写入可信请求头。业务目标使用独立字段，例如 `targetAppId`，以区别于入口上下文的 `appId`。详见 [Gateway 职责文档](../../gateway/docs/RESPONSIBILITIES.md)。
+- `SessionType` 表示当前请求的已认证会话类型，取值为 `HOST_SESSION`（宿主登录会话）或 `BROWSER_SESSION`（受限浏览器会话）。入口层从认证结果中取得该值，并按转发策略通过 `RequestHeader.SESSION_TYPE` 对应的 `X-Session-Type` 传递。下游不得将缺失或未知的会话类型默认解释为 `HOST_SESSION`。
+- `RequestHeader` 统一声明已登记的 App、Client、用户、会话和签名请求头，`headerName()` 返回线上的规范名称，`HeaderType` 表示用途分类。`normalizeName()` 校验 HTTP 字段名并生成小写比较键，遇到空白或其他非法字符时拒绝。`fromName()` 对 `null` 或合法但未登记的名称返回空，`fromType()` 返回相应分类的不可变集合。
+- 分页请求通过 `Pagination` 声明页码和页大小，默认值分别为 1 和 20，页大小上限为 200。只含分页参数时可用 `PageQueryRequest`，需要其他字段时由请求类型实现 `Pagination`。`PageQuery` 是解析默认值后的不可变查询条件，提供从零开始的页号及偏移量换算，并拒绝非法页码或页大小。
 - 内部分页数据：core 提供 `PagedList<T>`，适用于领域、application 和持久化端口的页数据交换，不携带 API 响应码。null 列表归一为空；列表结构与输入隔离且不可修改，元素引用共享，null 元素使用框架技术错误拒绝。
 - 响应契约：API 响应信封使用 `Result<T>`、`PageResult<T>`，共同契约由 `BaseResult` 表达（成功码 `0`、成功消息 `SUCCESS`）。失败响应不得携带数据。`Result<T>` 保留原始 payload 引用，不接管其状态所有权，不承诺快照或深层不可变；使用方按 payload 自身契约负责所需的隔离及发布期间稳定性。`PageResult<T>` 成功时缺失的列表归一为空，隔离原列表的结构变更，元素引用仍共享；失败时数据为 null。
-- 错误、异常与 `Require` 由 `framework-kernel` 提供；core 的 `Result`、`PageResult` 和 Web 入站错误复用该基础契约。`NullSafe` 仅在 null 与空容器等价的契约下提供遍历和不可修改浅复制，有序变体保留输入迭代顺序。
+- `RequestError` 定义请求校验失败、请求体格式错误和请求被拒绝的共享错误码，复用 `framework-kernel` 的错误码契约。
+- `NullSafe` 适用于 `null` 与空容器等价的场景。`visit()` 跳过 `null` 容器，`copyTo*()` 返回不可修改的浅复制，并将 `null` 容器归一为空。`copyToOrderedSet()` 和 `copyToOrderedMap()` 保留输入的迭代顺序。遍历和复制均拒绝 `null` 元素、键和值。
 - 命名空间与资源命名：`Namespaced` 声明命名空间载体，`NamespaceResolver` 解析命名空间前缀，`ResourceNameResolver` 把业务键段解析为最终资源名（分隔符 `:`，跳过空白键段）；`DefaultResourceNameResolver` 只拼接键段，`NamespacedResourceNameResolver` 在键段前注入命名空间。
 - 其它基础能力：`RestClientProperties` 提供连接/读取超时的配置默认值与约束；`MapStructConfig` 提供组件模型为 Spring、未映射目标字段按 ERROR 校验的公共 Mapper 配置。
 

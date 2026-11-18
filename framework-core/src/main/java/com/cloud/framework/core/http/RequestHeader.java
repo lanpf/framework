@@ -22,7 +22,7 @@ public enum RequestHeader {
     CLIENT_ID("X-Client-Id", HeaderType.CONTEXT),
     USER_ID("X-User-Id", HeaderType.CONTEXT),
     SESSION_ID("X-Session-Id", HeaderType.CONTEXT),
-    SUBJECT_TYPE("X-Subject-Type", HeaderType.CONTEXT),
+    SESSION_TYPE("X-Session-Type", HeaderType.CONTEXT),
 
     SIGNATURE("X-Signature", HeaderType.SIGNATURE),
     TIMESTAMP("X-Timestamp", HeaderType.SIGNATURE),
