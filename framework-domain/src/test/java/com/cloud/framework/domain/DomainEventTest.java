@@ -3,6 +3,7 @@ package com.cloud.framework.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class DomainEventTest {
@@ -12,6 +13,14 @@ class DomainEventTest {
         private OrderCreatedEvent(Instant occurredAt) {
             super(occurredAt);
         }
+    }
+
+    @Test
+    void shouldExposeTheSameEventsThroughBothEffectAccessors() {
+        List<DomainEvent> events = List.of(new OrderCreatedEvent(Instant.EPOCH));
+        DomainEffect effect = () -> events;
+
+        assertThat(effect.getEvents()).isSameAs(effect.events());
     }
 
     @Test

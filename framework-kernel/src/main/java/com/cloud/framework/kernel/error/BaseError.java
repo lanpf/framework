@@ -1,6 +1,6 @@
 package com.cloud.framework.kernel.error;
 
-public interface BaseError extends Error {
+public sealed interface BaseError extends Error permits TechError, BizError {
 
     String name();
 
@@ -42,6 +42,6 @@ public interface BaseError extends Error {
         String resolvedMessage = configuredMessage != null && !configuredMessage.isBlank()
                 ? configuredMessage
                 : name().replace('_', ' ');
-        return getPrefix().getNamespace().name() + ":" + resolvedMessage;
+        return getPrefix().getNamespace().name() + ": " + resolvedMessage;
     }
 }

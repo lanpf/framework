@@ -2,7 +2,7 @@
 
 ## Correctness and execution
 
-- **LOCK-DEFENSE-001** **[REQUIRED][TOPIC]** — A distributed lock is never the sole correctness guarantee; handle expiry, pauses, partitions, and duplicate execution and use the independent correctness protection defined by the persistence concurrency rule.
+- **LOCK-DEFENSE-001** **[REQUIRED][TOPIC]** — Design for expiry, process pauses, network partitions and repeated execution. Protected writes require a correctness mechanism independent of the distributed lock.
 - **LOCK-PORT-001** **[REQUIRED][TOPIC]** — Use the injected `LockExecutor` and `LockContext(waitTime, lockNames)`; business code must not depend directly on Redisson, Spring Integration Redis Lock, or raw Redis lock commands.
 - **LOCK-KEY-STABILITY-001** **[REQUIRED][TOPIC]** — Business lock key segments together identify the same contended resource stably; never use random keys or multiple formats for one resource.
 - **LOCK-KEY-RESOLUTION-001** **[REQUIRED][TOPIC]** — `LockExecutor` internally normalizes business segments through `ResourceNameResolver`, including `String.join` and namespace injection; callers pass business segments and never resolve or pre-prefix keys.

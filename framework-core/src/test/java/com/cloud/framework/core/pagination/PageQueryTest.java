@@ -16,6 +16,8 @@ class PageQueryTest {
     void shouldUseOneBasedPageNoAndCalculateOffset() {
         PageQuery pageQuery = PageQuery.of(2, 10);
 
+        assertThat(pageQuery.getPageNo()).isEqualTo(pageQuery.pageNo());
+        assertThat(pageQuery.getPageSize()).isEqualTo(pageQuery.pageSize());
         assertThat(pageQuery.pageNo()).isEqualTo(2);
         assertThat(pageQuery.zeroBasedPageNo()).isEqualTo(1);
         assertThat(pageQuery.pageSize()).isEqualTo(10);

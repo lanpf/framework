@@ -2,6 +2,7 @@ package com.cloud.framework.message.integration;
 
 import com.cloud.framework.kernel.error.FrameworkException;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -12,7 +13,8 @@ class IntegrationEventHeadersTest {
 
     @Test
     void shouldContainOnlyIntegrationEventHeaders() {
-        Map<String, Object> headers = IntegrationEventHeaders.from(new TestIntegrationEvent());
+        IntegrationEvent event = new TestIntegrationEvent("event-1", "person.changed", Instant.EPOCH, "person", "person-1");
+        Map<String, Object> headers = IntegrationEventHeaders.from(event);
 
         assertEquals(4, headers.size());
         assertEquals("event-1", headers.get(IntegrationEventMessageHeaders.EVENT_ID));
@@ -28,31 +30,25 @@ class IntegrationEventHeadersTest {
         assertEquals("100001", exception.getErrorCode());
     }
 
-    private static class TestIntegrationEvent implements IntegrationEvent {
-
-        @Override
-        public String getEventId() {
-            return "event-1";
+    @Test
+    void shouldRejectMissingOrBlankIdentityFieldsWithoutEchoingValues() {
+        for (String invalid : Arrays.asList(null, "", "  ", "\t")) {
+            assertInvalid(new TestIntegrationEvent(invalid, "type", Instant.EPOCH, "person", "id"), "eventId");
+            assertInvalid(new TestIntegrationEvent("id", invalid, Instant.EPOCH, "person", "id"), "eventType");
+            assertInvalid(new TestIntegrationEvent("id", "type", Instant.EPOCH, invalid, "id"), "aggregateType");
+            assertInvalid(new TestIntegrationEvent("id", "type", Instant.EPOCH, "person", invalid), "aggregateId");
         }
+    }
 
-        @Override
-        public String getEventType() {
-            return "person.changed";
-        }
+    @Test
+    void shouldRejectMissingOccurrenceTimeEvenThoughItIsNotAHeader() {
+        assertInvalid(new TestIntegrationEvent("id", "type", null, "person", "id"), "occurredAt");
+    }
 
-        @Override
-        public Instant getOccurredAt() {
-            return Instant.EPOCH;
-        }
-
-        @Override
-        public String getAggregateType() {
-            return "person";
-        }
-
-        @Override
-        public String getAggregateId() {
-            return "person-1";
-        }
+    private static void assertInvalid(TestIntegrationEvent event, String field) {
+        FrameworkException failure = assertThrows(FrameworkException.class, () -> IntegrationEventHeaders.from(event));
+        assertEquals("100001", failure.getErrorCode());
+        String constraint = field.equals("occurredAt") ? "null" : "blank";
+        assertEquals("event." + field + " must not be " + constraint, failure.getMessage());
     }
 }

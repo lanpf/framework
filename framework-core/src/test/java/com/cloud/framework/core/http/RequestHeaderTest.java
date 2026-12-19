@@ -41,6 +41,7 @@ class RequestHeaderTest {
         for (String name : List.of("", " X-App-Id", "X-App-Id ", "X:App", "X-App\r\nId", "A".repeat(129))) {
             assertThatThrownBy(() -> RequestHeader.normalizeName(name))
                     .isInstanceOf(FrameworkException.class)
+                    .hasMessage("headerName must be a valid HTTP token of 1 to 128 characters")
                     .hasFieldOrPropertyWithValue("errorCode", FrameworkError.ILLEGAL_ARGUMENT.errorCode());
             assertThatThrownBy(() -> RequestHeader.fromName(name))
                     .isInstanceOf(FrameworkException.class)

@@ -16,7 +16,7 @@ public record Result<T>(String code, String message, T data) implements BaseResu
 
     public Result {
         if (!DEFAULT_SUCCESS_CODE.equals(code) && data != null) {
-            throw FrameworkException.illegalArgument("Data must be null if response code is not success");
+            throw FrameworkException.illegalArgument("data must be null if response code is not success");
         }
     }
 
@@ -41,16 +41,17 @@ public record Result<T>(String code, String message, T data) implements BaseResu
     }
 
     public static <T> Result<T> failure(String code, String message) {
+        Require.notBlank(code, "code must not be null or blank");
         return new Result<>(code, message, null);
     }
 
     public static <T> Result<T> failure(Error error) {
         Require.notNull(error, "error must not be null");
-        return failure(error.errorCode(), error.errorMessage());
+        return failure(error.getErrorCode(), error.getErrorMessage());
     }
 
     public static <T> Result<T> failure(BaseException exception) {
         Require.notNull(exception, "exception must not be null");
-        return failure(exception.getErrorCode(), exception.getMessage());
+        return failure(exception.getErrorCode(), exception.getErrorMessage());
     }
 }

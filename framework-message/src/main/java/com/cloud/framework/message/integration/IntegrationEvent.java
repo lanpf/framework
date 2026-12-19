@@ -1,5 +1,8 @@
 package com.cloud.framework.message.integration;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+
 import java.io.Serializable;
 import java.time.Instant;
 
@@ -24,16 +27,20 @@ public interface IntegrationEvent extends Serializable {
         return getAggregateId();
     }
 
+    @NotBlank
     String getEventId();
 
+    @NotBlank
     default String getEventType() {
         return getClass().getSimpleName();
     }
 
+    @NotNull
     Instant getOccurredAt();
 
+    @NotBlank
     String getAggregateType();
 
+    @NotBlank
     String getAggregateId();
-
 }

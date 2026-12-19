@@ -47,6 +47,35 @@ class IntegrationEventPublisherTest {
         assertThat(published).isEmpty();
     }
 
+    @Test
+    void shouldCheckTheWholeBatchBeforeTheFirstPublication() {
+        List<IntegrationEvent> published = new ArrayList<>();
+        IntegrationEventPublisher publisher = published::add;
+
+        assertThatThrownBy(() -> publisher.publishAll(List.of(new TestEvent("first"), new TestEvent(" "))))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
+        assertThat(published).isEmpty();
+    }
+
+    @Test
+    void shouldStopAtTheFirstPublicationFailureAndPropagateIt() {
+        List<IntegrationEvent> attempted = new ArrayList<>();
+        IllegalStateException failure = new IllegalStateException("publisher unavailable");
+        IntegrationEvent first = new TestEvent("first");
+        IntegrationEvent second = new TestEvent("second");
+        IntegrationEventPublisher publisher = event -> {
+            attempted.add(event);
+            if (event == second) {
+                throw failure;
+            }
+        };
+
+        assertThatThrownBy(() -> publisher.publishAll(List.of(first, second, new TestEvent("third"))))
+                .isSameAs(failure);
+        assertThat(attempted).containsExactly(first, second);
+    }
+
     private record TestEvent(String getEventId) implements IntegrationEvent {
         @Override
         public Instant getOccurredAt() {

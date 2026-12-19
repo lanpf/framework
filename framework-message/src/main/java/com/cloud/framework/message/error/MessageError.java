@@ -1,11 +1,11 @@
 package com.cloud.framework.message.error;
 
-import com.cloud.framework.kernel.error.BaseError;
 import com.cloud.framework.kernel.error.ErrorCodeNamespace;
 import com.cloud.framework.kernel.error.ErrorCodePrefix;
 import com.cloud.framework.kernel.error.ErrorCodeRange;
+import com.cloud.framework.kernel.error.TechError;
 
-public enum MessageError implements BaseError {
+public enum MessageError implements TechError {
     PUBLISHER_CONFIRM_REQUIRED(400, "Publisher confirm mode is required"),
     PUBLISHER_CONFIRM_INTERRUPTED(401, "Publisher confirm wait was interrupted"),
     PUBLISHER_CONFIRM_TIMEOUT(402, "Publisher confirm timed out"),

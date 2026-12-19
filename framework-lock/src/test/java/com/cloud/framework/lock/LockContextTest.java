@@ -18,6 +18,19 @@ class LockContextTest {
     }
 
     @Test
+    void shouldIsolateLockNamesOnConstructionAndThroughBothAccessors() {
+        String[] names = {"order", "1001"};
+        LockContext context = new LockContext(names);
+        names[0] = "changed";
+        context.lockNames()[1] = "changed";
+        context.getLockNames()[0] = "changed";
+
+        assertThat(context.getWaitTime()).isEqualTo(context.waitTime());
+        assertThat(context.getLockNames()).containsExactly("order", "1001");
+        assertThat(context.lockNames()).containsExactly("order", "1001");
+    }
+
+    @Test
     void shouldDefaultWaitTimeToZero() {
         assertThat(new LockContext("order").waitTime()).isEqualTo(Duration.ZERO);
     }
@@ -52,6 +65,9 @@ class LockContextTest {
 
     @Test
     void shouldRejectBlankLockName() {
+        assertThatThrownBy(() -> new LockContext("order", null))
+                .isInstanceOf(FrameworkException.class)
+                .hasMessage("lockNames must not contain blank name");
         assertThatThrownBy(() -> new LockContext("order", " "))
                 .isInstanceOf(FrameworkException.class)
                 .hasMessage("lockNames must not contain blank name");

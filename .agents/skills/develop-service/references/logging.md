@@ -2,7 +2,7 @@
 
 ## Logging usage
 
-- **LOG-PARAMETERIZED-001** **[REQUIRED][BASELINE]** — Declare loggers under the Lombok rules and use SLF4J placeholders instead of concatenating message text.
+- **LOG-PARAMETERIZED-001** **[REQUIRED][BASELINE]** — Use SLF4J placeholders instead of concatenating log messages. Apply the logger declaration convention when Lombok is in use.
 - **LOG-EXCEPTION-ARGUMENT-001** **[REQUIRED][BASELINE]** — When logging an exception, pass the exception object as the last argument instead of embedding it in message text.
 - **LOG-SEVERITY-001** **[REQUIRED][BASELINE]** — Choose severity by impact and handling: ERROR for failures requiring human intervention such as exhausted retries, unrecoverable or unclassified integrity failures; WARN for noteworthy abnormal contention, recovery, or degradation; INFO for normal idempotency and key business/external-interaction audit points; DEBUG for diagnosis. Exception translation alone does not make a normal idempotent hit WARN.
 - **LOG-PRODUCTION-DEBUG-001** **[REQUIRED][BASELINE]** — Disable DEBUG in production by default.

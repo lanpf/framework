@@ -1,33 +1,50 @@
 # framework
 
-`framework` 定义与具体运行技术无关的基础契约、领域抽象和通用能力，为业务服务和 `framework-starter` 提供稳定的技术中立契约层。能力交付状态见 [docs/RESPONSIBILITIES.md](docs/RESPONSIBILITIES.md)。
+`framework` 定义与具体运行技术无关的基础契约、领域抽象和通用能力，为业务服务和 `framework-starter` 提供稳定的技术中立契约层。
+
+## 当前交付
+
+[0.5.0-SNAPSHOT](pom.xml) 面向 JDK 17。使用方导入 [framework-dependencies](framework-dependencies/pom.xml) 管理三方和框架版本，或单独导入 [framework-bom](framework-bom/pom.xml) 管理框架版本，再显式声明所需模块。
+
+| 状态 | 能力与验证范围 |
+| --- | --- |
+| 可用 | kernel、core、domain、id、message、persistence、lock 提供下表所列契约和本地实现。模块测试覆盖[错误码](framework-kernel/src/test/java/com/cloud/framework/kernel/error/FrameworkErrorTest.java)、[响应载荷](framework-core/src/test/java/com/cloud/framework/core/response/ResponsePayloadContractTest.java)、[消息头](framework-message/src/test/java/com/cloud/framework/message/integration/IntegrationEventHeadersTest.java)、[发布与 Outbox 参数校验](framework-message/src/test/java/com/cloud/framework/message/integration/IntegrationEventValidationTest.java)和[锁执行](framework-lock/src/test/java/com/cloud/framework/lock/DefaultLockExecutorTest.java)等行为。 |
+| 预览 | audit 提供审计注解、终态记录接口和写入接口。[注解测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditTest.java)覆盖必填项、组合注解默认值和返回映射声明。[记录契约测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditRecordTest.java)覆盖终态、载荷键和写入失败示例。[Starter](../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-audit-actuator) 已有声明解析代码，调用拦截及写入仍处于草稿阶段，尚未验证运行时快照隔离和存储确认。 |
+| 跨工程限制 | [异常与响应测试](framework-core/src/test/java/com/cloud/framework/core/response/ResultTest.java)覆盖技术诊断隔离和业务消息。升级前须将直接实现 `BaseError` 或继承 `BaseException` 的类型迁移到[技术或业务分支](docs/SCOPE.md#framework-kernel)，将 `FrameworkException` 的错误参数改为 `TechError` 并重新编译。WebMVC、WebFlux 的 HTTP 状态及响应内容仍需在 Starter 联合验证。 |
+
+升级[消息模块](docs/SCOPE.md#framework-message)前，核对事件创建方、历史待发事件和测试数据是否具备四个非空白身份字段和发生时间。消息头构造及默认批量发布会拒绝缺失字段。自定义发布器和 Outbox 需在首次发送或写入前执行[事件校验](docs/TECH.md#事件完整性校验)。
+
+升级[锁执行器](docs/SCOPE.md#framework-lock)时，请将只执行操作并返回 `null` 的回调改用 `ThrowingRunnable`。需要表示业务结果缺失时，可让回调返回 `Optional.empty()`，外层 `Optional` 表示是否获锁。
 
 ## 构建与验证
 
-- JDK 17，Maven 多 module 工程。
-- 构建并安装全部 module：`mvn install`
-- 只运行单元测试：`mvn test`
-- 每个 module 自带单元测试，随常规 `verify` 执行；本工程没有独立的集成测试 module。
+使用 JDK 17 和 Maven，在工程根目录运行。工程只交付类库，无独立启动入口。
+
+- `mvn test` 运行各能力模块的单元和契约测试，报告位于各模块的 `target/surefire-reports/`。
+- `mvn verify` 执行完整构建验证。工程没有独立的集成测试模块，验证范围不含真实中间件和消费方迁移。
+- `mvn clean verify` 从干净的构建目录回归全部模块。使用 `mvn dependency:tree` 核对依赖版本和作用域。
+- `mvn install` 将构件安装到本地 Maven 仓库，供其他工程联调。
 
 ## 模块地图
 
 | module | 职责 |
 | --- | --- |
-| `framework-dependencies` | 统一导入的 dependency management，集中声明三方依赖版本 |
-| `framework-bom` | 工程内基础 module 的版本约束，不承载运行时代码 |
-| `framework-kernel` | 只依赖 JDK 的错误码基础、异常与 `Require` 技术断言 |
-| `framework-core` | 请求/响应契约、分页条件与 `PagedList`、请求头、命名空间与资源命名等基础能力 |
-| `framework-domain` | 领域 ID、聚合根、领域事件、事件存储端口、Repository 契约 |
-| `framework-id` | `IdGenerator`/`LongIdGenerator` 发号抽象，按 generator name 取号 |
-| `framework-message` | 集成事件契约、统一消息 header、分区选择、发布与 outbox 端口 |
-| `framework-persistence` | 技术中立的持久化配置与表命名 prefix/suffix 处理 |
-| `framework-lock` | 锁上下文、锁执行器、锁提供者抽象（`LockContext`/`LockExecutor`/`LockProvider`） |
-
-公开能力与保证见 [docs/RESPONSIBILITIES.md](docs/RESPONSIBILITIES.md)，项目专属技术设计见 [docs/DESIGN.md](docs/DESIGN.md)。
+| [`framework-dependencies`](docs/SCOPE.md#framework-dependencies) | 统一导入的 dependency management，集中声明三方依赖版本 |
+| [`framework-bom`](docs/SCOPE.md#framework-bom) | 工程内基础 module 的版本约束，不承载运行时代码 |
+| [`framework-kernel`](docs/SCOPE.md#framework-kernel) | 只依赖 JDK 的错误码基础、异常与 `Require` 技术断言 |
+| [`framework-audit`](docs/SCOPE.md#framework-audit) | 审计声明、终态记录与写入契约 |
+| [`framework-core`](docs/SCOPE.md#framework-core) | 请求/响应契约、分页条件与 `PagedList`、请求头、命名空间与资源命名等基础能力 |
+| [`framework-domain`](docs/SCOPE.md#framework-domain) | 领域 ID、聚合根、领域事件、事件存储端口、Repository 契约 |
+| [`framework-id`](docs/SCOPE.md#framework-id) | `IdGenerator`/`LongIdGenerator` 发号抽象，按 generator name 取号 |
+| [`framework-message`](docs/SCOPE.md#framework-message) | 集成事件契约、统一消息 header、分区选择、发布与 outbox 端口 |
+| [`framework-persistence`](docs/SCOPE.md#framework-persistence) | 技术中立的持久化配置与表命名 prefix/suffix 处理 |
+| [`framework-lock`](docs/SCOPE.md#framework-lock) | 锁上下文、锁执行器、锁提供者抽象（`LockContext`/`LockExecutor`/`LockProvider`） |
 
 ## 文档路由
 
-- 工程标准与任务路由：`AGENTS.md`（由 engineering-guidance-publisher 托管）。
-- 工程职责、公开契约与保证：[docs/RESPONSIBILITIES.md](docs/RESPONSIBILITIES.md)。
-- 项目专属技术设计：[docs/DESIGN.md](docs/DESIGN.md)。
-- 纯类库工程，无 `docs/DOMAIN.md`；引入真实领域能力时再补。
+- [SCOPE.md](docs/SCOPE.md) 定义工程职责、各模块公开契约、协作方和保证边界。
+- [PROTOCOL.md](docs/PROTOCOL.md) 定义共享 HTTP 请求头、集成事件头及分区键，链接 Gateway 和 Starter 的协议说明。
+- [TECH.md](docs/TECH.md) 说明模块依赖、包边界、错误归属和技术取舍。
+- [AGENTS.md](AGENTS.md) 路由共享规范与开发任务，由 engineering-guidance-publisher 托管。
+
+本工程提供领域抽象，具体业务模型和规则由使用方维护，因此不单设领域文档。

@@ -1,21 +1,21 @@
 package com.cloud.framework.kernel.error;
 
-public class FrameworkException extends BaseException {
+public class FrameworkException extends TechException {
 
-    public FrameworkException(Error error, String message) {
-        super(error, message);
-    }
-
-    public FrameworkException(Error error) {
+    public FrameworkException(TechError error) {
         super(error);
     }
 
-    public FrameworkException(Error error, String message, Throwable cause) {
-        super(error, message, cause);
+    public FrameworkException(TechError error, String message) {
+        super(error, message);
     }
 
-    public FrameworkException(Error error, Throwable cause) {
+    public FrameworkException(TechError error, Throwable cause) {
         super(error, cause);
+    }
+
+    public FrameworkException(TechError error, String message, Throwable cause) {
+        super(error, message, cause);
     }
 
     public static FrameworkException illegalArgument(String message) {

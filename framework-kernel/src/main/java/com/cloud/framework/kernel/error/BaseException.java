@@ -1,6 +1,6 @@
 package com.cloud.framework.kernel.error;
 
-public abstract class BaseException extends RuntimeException {
+public abstract sealed class BaseException extends RuntimeException permits TechException, BizException {
     private final Error error;
     private final String errorCode;
 
@@ -25,11 +25,14 @@ public abstract class BaseException extends RuntimeException {
     }
 
     public String getErrorCode() {
-        return errorCode;
+        return this.errorCode;
     }
 
+    /** 对外响应消息，由技术异常和业务异常分别定义。 */
+    public abstract String getErrorMessage();
+
     public Error getError() {
-        return error;
+        return this.error;
     }
 
     private static Error requireError(Error error) {

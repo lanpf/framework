@@ -1,6 +1,6 @@
 package com.cloud.framework.kernel.error;
 
-public enum FrameworkError implements BaseError {
+public enum FrameworkError implements TechError {
     INTERNAL_ERROR(0, "Internal error"),
     ILLEGAL_ARGUMENT(1, "Illegal argument"),
     ILLEGAL_STATE(2, "Illegal state");

@@ -1,8 +1,6 @@
 package com.cloud.framework.lock;
 
 import com.cloud.framework.kernel.validation.Require;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -19,10 +17,7 @@ public class DefaultLockExecutor implements LockExecutor {
     }
 
     @Override
-    public <T> Optional<T> execute(
-            @NotNull @Valid LockContext context,
-            @NotNull Callable<T> callable
-    ) throws Exception {
+    public <T> Optional<T> execute(LockContext context, Callable<T> callable) throws Exception {
         Require.notNull(context, "context must not be null");
         Require.notNull(callable, "callable must not be null");
         Lock lock = lockProvider.obtain(context.lockNames());
@@ -32,9 +27,10 @@ public class DefaultLockExecutor implements LockExecutor {
         }
 
         try {
-            return Optional.ofNullable(callable.call());
-        }
-        finally {
+            T result = callable.call();
+            Require.state(result != null, "callable must not return null");
+            return Optional.of(result);
+        } finally {
             lock.unlock();
         }
     }

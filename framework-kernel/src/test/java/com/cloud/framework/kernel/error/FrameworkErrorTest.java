@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 class FrameworkErrorTest {
@@ -11,16 +12,16 @@ class FrameworkErrorTest {
     @Test
     void shouldFormatCommonErrorCodeWithFixedSixDigits() {
         assertThat(FrameworkError.ILLEGAL_ARGUMENT.errorCode()).isEqualTo("100001");
-        assertThat(FrameworkError.ILLEGAL_ARGUMENT.errorMessage()).isEqualTo("FRAMEWORK:Illegal argument");
+        assertThat(FrameworkError.ILLEGAL_ARGUMENT.errorMessage()).isEqualTo("FRAMEWORK: Illegal argument");
         assertThat(FrameworkError.ILLEGAL_STATE.errorCode()).isEqualTo("100002");
-        assertThat(FrameworkError.ILLEGAL_STATE.errorMessage()).isEqualTo("FRAMEWORK:Illegal state");
+        assertThat(FrameworkError.ILLEGAL_STATE.errorMessage()).isEqualTo("FRAMEWORK: Illegal state");
     }
 
     @Test
     void shouldExposeEnglishDefaultMessagesForEveryFrameworkError() {
         for (FrameworkError error : FrameworkError.values()) {
             assertThat(error.message()).as(error.name()).matches("(?=.*[A-Za-z])[\\x20-\\x7E]+");
-            assertThat(error.errorMessage()).isEqualTo("FRAMEWORK:" + error.message());
+            assertThat(error.errorMessage()).isEqualTo("FRAMEWORK: " + error.message());
             FrameworkException exception = new FrameworkException(error);
             assertThat(exception.getErrorCode()).isEqualTo(error.errorCode());
             assertThat(exception).hasMessage(error.errorMessage());
@@ -42,6 +43,7 @@ class FrameworkErrorTest {
         FrameworkException exception = FrameworkException.illegalArgument("repository must not be null");
         assertThat(exception.getErrorCode()).isEqualTo(FrameworkError.ILLEGAL_ARGUMENT.errorCode());
         assertThat(exception.getError()).isSameAs(FrameworkError.ILLEGAL_ARGUMENT);
+        assertThat(exception.getErrorMessage()).isEqualTo(FrameworkError.ILLEGAL_ARGUMENT.errorMessage());
         assertThat(exception).hasMessage("repository must not be null");
         assertThat(FrameworkException.illegalState("repository is closed"))
                 .hasFieldOrPropertyWithValue("errorCode", FrameworkError.ILLEGAL_STATE.errorCode())
@@ -49,8 +51,50 @@ class FrameworkErrorTest {
     }
 
     @Test
+    void shouldPermitOnlyTechnicalAndBusinessBranches() {
+        assertThat(BaseError.class.getPermittedSubclasses())
+                .containsExactlyInAnyOrder(TechError.class, BizError.class);
+        assertThat(BaseException.class.getPermittedSubclasses())
+                .containsExactlyInAnyOrder(TechException.class, BizException.class);
+    }
+
+    @Test
+    void shouldKeepCapturedCodeAndUsePublicMessageForTechnicalErrors() {
+        AtomicInteger localCode = new AtomicInteger(20);
+        TechError error = new TechError() {
+            @Override
+            public String name() {
+                return "REQUEST_INVALID";
+            }
+
+            @Override
+            public ErrorCodePrefix getPrefix() {
+                return new ErrorCodePrefix(ErrorCodeNamespace.FRAMEWORK, 0);
+            }
+
+            @Override
+            public int getLocalCode() {
+                return localCode.get();
+            }
+
+            @Override
+            public String getMessage() {
+                return "Request validation failed";
+            }
+        };
+        Throwable cause = new IllegalStateException("broken");
+        TechException exception = new FrameworkException(error, "internal detail", cause);
+        localCode.set(22);
+
+        assertThat(exception.getErrorCode()).isEqualTo("100020");
+        assertThat(exception.getError()).isSameAs(error);
+        assertThat(exception.getErrorMessage()).isEqualTo(error.getErrorMessage());
+        assertThat(exception).hasMessage("internal detail").hasCause(cause);
+    }
+
+    @Test
     void shouldRejectMissingErrorWithoutThrowingNullPointerException() {
-        assertThatThrownBy(() -> new FrameworkException((Error) null))
+        assertThatThrownBy(() -> new FrameworkException((TechError) null))
                 .isInstanceOf(FrameworkException.class)
                 .hasFieldOrPropertyWithValue("errorCode", FrameworkError.ILLEGAL_ARGUMENT.errorCode())
                 .hasMessage("error must not be null");

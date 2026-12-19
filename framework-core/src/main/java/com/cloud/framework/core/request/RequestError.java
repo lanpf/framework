@@ -1,11 +1,11 @@
 package com.cloud.framework.core.request;
 
-import com.cloud.framework.kernel.error.BaseError;
 import com.cloud.framework.kernel.error.ErrorCodeNamespace;
 import com.cloud.framework.kernel.error.ErrorCodePrefix;
 import com.cloud.framework.kernel.error.ErrorCodeRange;
+import com.cloud.framework.kernel.error.TechError;
 
-public enum RequestError implements BaseError {
+public enum RequestError implements TechError {
     REQUEST_INVALID(20, "Request validation failed"),
     REQUEST_MALFORMED(21, "Request body is malformed"),
     REQUEST_REJECTED(22, "Request was rejected");

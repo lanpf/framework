@@ -15,6 +15,14 @@ public record PageQuery(int pageNo, int pageSize) {
         );
     }
 
+    public int getPageNo() {
+        return pageNo();
+    }
+
+    public int getPageSize() {
+        return pageSize();
+    }
+
     public int zeroBasedPageNo() {
         return pageNo - 1;
     }

@@ -7,8 +7,8 @@
 - **MESSAGE-OUTBOX-SIGNAL-001** **[REQUIRED][TOPIC]** — Trigger an outbox publication signal only after transaction commit.
 - **MESSAGE-CONTRACT-FIELDS-001** **[REQUIRED][TOPIC]** — A stable integration-event contract includes globally unique event ID, event type, aggregate type, aggregate ID, and occurrence time.
 - **MESSAGE-CONTRACT-MODEL-001** **[REQUIRED][TOPIC]** — Never directly serialize domain entities as integration events; use the distinct domain/integration type boundary defined by service layering.
-- **MESSAGE-BATCH-001** **[REQUIRED][TOPIC]** — An outbox batch contains events from one aggregate and preserves batch sequence; split cross-aggregate events and never promise global ordering.
-- **MESSAGE-PARTITION-001** **[REQUIRED][TOPIC]** — When aggregate ordering is required, use its stable ID as the partition key; do not use random or mutable keys and do not depend on global ordering.
+- **MESSAGE-BATCH-001** **[REQUIRED][TOPIC]** — Keep each outbox batch within one aggregate and preserve its batch sequence. Separate events from distinct aggregates.
+- **MESSAGE-PARTITION-001** **[REQUIRED][TOPIC]** — Use a stable aggregate ID as the `PartitionedOperations` key when aggregate ordering is needed. The contract cannot depend on global ordering.
 - **MESSAGE-DESTINATION-CONFIG-001** **[REQUIRED][TOPIC]** — Configure and validate destinations, partition counts, weights, and routing algorithms centrally at startup; business code must not create unmanaged destinations dynamically.
 - **MESSAGE-PARTITION-MIGRATION-001** **[REQUIRED][TOPIC]** — Before changing a partition count or routing algorithm, assess in-flight messages and ordering impact and define a migration plan.
 - **MESSAGE-EVOLUTION-001** **[REQUIRED][TOPIC]** — Evolve event contracts backward-compatibly; new fields need compatible defaults, while deletion, rename, or semantic changes require a versioned migration.

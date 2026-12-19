@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.cloud.framework.kernel.error.BaseException;
-import com.cloud.framework.kernel.error.Error;
+import com.cloud.framework.kernel.error.BizError;
+import com.cloud.framework.kernel.error.BizException;
+import com.cloud.framework.kernel.error.ErrorCodeNamespace;
+import com.cloud.framework.kernel.error.ErrorCodePrefix;
 import com.cloud.framework.kernel.error.FrameworkError;
 import com.cloud.framework.kernel.error.FrameworkException;
 import java.math.BigDecimal;
@@ -20,36 +23,42 @@ import org.junit.jupiter.api.Test;
 
 class RequireTest {
 
-    private static final Error TEST_ERROR = new Error() {
+    private enum TestError implements BizError {
+        REJECTED;
 
         @Override
-        public String getErrorCode() {
-            return "100001";
+        public ErrorCodePrefix getPrefix() {
+            return new ErrorCodePrefix(ErrorCodeNamespace.BIZ, 0);
         }
 
         @Override
-        public String getErrorMessage() {
-            return "test error";
+        public int getLocalCode() {
+            return 101;
         }
-    };
 
-    private static final class TestException extends BaseException {
+        @Override
+        public String getMessage() {
+            return "操作被拒绝";
+        }
+    }
 
-        private TestException(String message) {
-            super(TEST_ERROR, message);
+    private static final class TestException extends BizException {
+
+        private TestException() {
+            super(TestError.REJECTED);
         }
     }
 
     @Test
     void shouldReturnNotBlankValue() {
-        assertThat(Require.notBlank("abc", () -> new TestException("rejected"))).isEqualTo("abc");
+        assertThat(Require.notBlank("abc", TestException::new)).isEqualTo("abc");
     }
 
     @Test
     void shouldThrowWhenStringIsNullOrBlank() {
-        assertThatThrownBy(() -> Require.notBlank(null, () -> new TestException("rejected")))
+        assertThatThrownBy(() -> Require.notBlank(null, TestException::new))
                 .isInstanceOf(TestException.class);
-        assertThatThrownBy(() -> Require.notBlank(" ", () -> new TestException("rejected")))
+        assertThatThrownBy(() -> Require.notBlank(" ", TestException::new))
                 .isInstanceOf(TestException.class);
     }
 
@@ -57,37 +66,37 @@ class RequireTest {
     void shouldReturnNotNullValue() {
         Object value = new Object();
 
-        assertThat(Require.notNull(value, () -> new TestException("rejected"))).isSameAs(value);
-        assertThatThrownBy(() -> Require.notNull(null, () -> new TestException("rejected")))
+        assertThat(Require.notNull(value, TestException::new)).isSameAs(value);
+        assertThatThrownBy(() -> Require.notNull(null, TestException::new))
                 .isInstanceOf(TestException.class);
     }
 
     @Test
     void shouldReturnNotEmptyCollection() {
-        assertThat(Require.notEmpty(List.of("a"), () -> new TestException("rejected"))).containsExactly("a");
-        assertThatThrownBy(() -> Require.notEmpty(List.of(), () -> new TestException("rejected")))
+        assertThat(Require.notEmpty(List.of("a"), TestException::new)).containsExactly("a");
+        assertThatThrownBy(() -> Require.notEmpty(List.of(), TestException::new))
                 .isInstanceOf(TestException.class);
-        assertThatThrownBy(() -> Require.notEmpty((List<?>) null, () -> new TestException("rejected")))
+        assertThatThrownBy(() -> Require.notEmpty((List<?>) null, TestException::new))
                 .isInstanceOf(TestException.class);
     }
 
     @Test
     void shouldReturnNotEmptyMap() {
-        assertThat(Require.notEmpty(Map.of("k", "v"), () -> new TestException("rejected"))).containsOnlyKeys("k");
-        assertThatThrownBy(() -> Require.notEmpty(Map.of(), () -> new TestException("rejected")))
+        assertThat(Require.notEmpty(Map.of("k", "v"), TestException::new)).containsOnlyKeys("k");
+        assertThatThrownBy(() -> Require.notEmpty(Map.of(), TestException::new))
                 .isInstanceOf(TestException.class);
-        assertThatThrownBy(() -> Require.notEmpty((Map<?, ?>) null, () -> new TestException("rejected")))
+        assertThatThrownBy(() -> Require.notEmpty((Map<?, ?>) null, TestException::new))
                 .isInstanceOf(TestException.class);
     }
 
     @Test
     void shouldReturnPositiveNumber() {
-        assertThat(Require.positive(1, () -> new TestException("rejected"))).isEqualTo(1);
-        assertThatThrownBy(() -> Require.positive(0, () -> new TestException("rejected")))
+        assertThat(Require.positive(1, TestException::new)).isEqualTo(1);
+        assertThatThrownBy(() -> Require.positive(0, TestException::new))
                 .isInstanceOf(TestException.class);
-        assertThatThrownBy(() -> Require.positive(-1, () -> new TestException("rejected")))
+        assertThatThrownBy(() -> Require.positive(-1, TestException::new))
                 .isInstanceOf(TestException.class);
-        assertThatThrownBy(() -> Require.positive(null, () -> new TestException("rejected")))
+        assertThatThrownBy(() -> Require.positive(null, TestException::new))
                 .isInstanceOf(TestException.class);
     }
 
@@ -142,7 +151,7 @@ class RequireTest {
 
     @Test
     void shouldUseSuppliedExceptionForNullContainersAndElements() {
-        TestException failure = new TestException("rejected");
+        TestException failure = new TestException();
 
         assertThatThrownBy(() -> Require.noNulls((List<?>) null, () -> failure)).isSameAs(failure);
         assertThatThrownBy(() -> Require.noNulls(Arrays.asList("a", null), () -> failure)).isSameAs(failure);
@@ -155,7 +164,7 @@ class RequireTest {
 
     @Test
     void shouldRejectDuplicateValuesWithDefaultOrSuppliedException() {
-        TestException failure = new TestException("rejected");
+        TestException failure = new TestException();
 
         assertThatThrownBy(() -> Require.noDuplicates(List.of("a", "a")))
                 .isInstanceOf(FrameworkException.class)
@@ -177,7 +186,7 @@ class RequireTest {
 
     @Test
     void shouldRejectDuplicateKeysWithDefaultOrSuppliedException() {
-        TestException failure = new TestException("rejected");
+        TestException failure = new TestException();
 
         assertThatThrownBy(() -> Require.noDuplicates(List.of("a", "b"), String::length))
                 .isInstanceOf(FrameworkException.class)
@@ -231,7 +240,7 @@ class RequireTest {
 
     @Test
     void shouldUseSuppliedFrameworkExceptionForInvalidState() {
-        FrameworkException failure = new FrameworkException(TEST_ERROR);
+        FrameworkException failure = new FrameworkException(FrameworkError.ILLEGAL_STATE);
 
         assertThatThrownBy(() -> Require.state(false, () -> failure)).isSameAs(failure);
     }
@@ -264,7 +273,7 @@ class RequireTest {
 
     @Test
     void shouldRejectNullAndUnsatisfiedValuesWithSuppliedException() {
-        TestException failure = new TestException("rejected");
+        TestException failure = new TestException();
 
         assertThatThrownBy(() -> Require.satisfies((String) null, v -> {
             throw new AssertionError("A null value must not reach the predicate");
@@ -339,7 +348,7 @@ class RequireTest {
 
     @Test
     void shouldUseDuplicateCheckSupplierForInvalidInputAndDerivedKeys() {
-        TestException failure = new TestException("rejected");
+        TestException failure = new TestException();
 
         assertThatThrownBy(() -> Require.noDuplicates((List<String>) null, () -> failure)).isSameAs(failure);
         assertThatThrownBy(() -> Require.noDuplicates(Arrays.asList("a", null), () -> failure))

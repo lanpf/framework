@@ -52,16 +52,17 @@ public record PageResult<T>(String code, String message, List<T> data, Long tota
     }
 
     public static <T> PageResult<T> failure(String code, String message) {
+        Require.notBlank(code, "code must not be null or blank");
         return new PageResult<>(code, message, null, null);
     }
 
     public static <T> PageResult<T> failure(Error error) {
         Require.notNull(error, "error must not be null");
-        return failure(error.errorCode(), error.errorMessage());
+        return failure(error.getErrorCode(), error.getErrorMessage());
     }
 
     public static <T> PageResult<T> failure(BaseException exception) {
         Require.notNull(exception, "exception must not be null");
-        return failure(exception.getErrorCode(), exception.getMessage());
+        return failure(exception.getErrorCode(), exception.getErrorMessage());
     }
 }

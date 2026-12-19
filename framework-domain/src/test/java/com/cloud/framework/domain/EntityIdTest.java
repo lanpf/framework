@@ -37,6 +37,31 @@ class EntityIdTest {
     }
 
     @Test
+    void shouldValidateTheNormalizedValueBeforeReturningAnId() {
+        class NormalizedId extends EntityId<String> {
+            NormalizedId(String value) {
+                super(value);
+            }
+
+            @Override
+            protected String normalize(String value) {
+                return value == null ? null : value.strip();
+            }
+
+            @Override
+            protected void validate() {
+                if (value() == null || value().isEmpty()) {
+                    throw new IllegalArgumentException("normalized ID must not be empty");
+                }
+            }
+        }
+
+        assertThat(new NormalizedId(" 1001 ").getValue()).isEqualTo("1001");
+        assertThatThrownBy(() -> new NormalizedId(" ")).hasMessage("normalized ID must not be empty");
+        assertThatThrownBy(() -> new NormalizedId(null)).hasMessage("normalized ID must not be empty");
+    }
+
+    @Test
     void shouldUseValueEqualityAcrossInstances() {
         assertThat(new OrderId("1001")).isEqualTo(new OrderId("1001"));
         assertThat(new OrderId("1001")).hasSameHashCodeAs(new OrderId("1001"));
@@ -58,7 +83,7 @@ class EntityIdTest {
     }
 
     @Test
-    void shouldAllowValidateHookToRejectValue() {
+    void shouldKeepExistingNormalizationGuards() {
         assertThatThrownBy(() -> new CheckedOrderId(" "))
                 .isInstanceOf(IllegalArgumentException.class);
     }

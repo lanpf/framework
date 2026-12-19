@@ -13,6 +13,7 @@
     <description>Common libraries shared by services</description>
 
     <modules>
+        <module>framework-audit</module>
         <module>framework-bom</module>
         <module>framework-dependencies</module>
         <module>framework-kernel</module>

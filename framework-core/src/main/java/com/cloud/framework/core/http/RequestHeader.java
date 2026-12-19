@@ -1,6 +1,5 @@
 package com.cloud.framework.core.http;
 
-import com.cloud.framework.kernel.error.FrameworkException;
 import com.cloud.framework.kernel.validation.Require;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +35,8 @@ public enum RequestHeader {
     private static final String NAME_TOKEN = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
 
     private static final Map<String, RequestHeader> INDEXED
-            = Require.noDuplicates(List.of(values()), v -> normalizeName(v.headerName));
+            = Require.noDuplicates(List.of(values()), v -> normalizeName(v.headerName),
+                    "registered header names must be non-null and unique ignoring case");
 
     public String headerName() { return getHeaderName(); }
     public HeaderType headerType() { return getHeaderType(); }
@@ -61,7 +61,7 @@ public enum RequestHeader {
         return Require.satisfies(
                 headerName,
                 name -> name.length() <= MAX_NAME_LENGTH && name.matches(NAME_TOKEN),
-                FrameworkException::illegalArgument
+                "headerName must be a valid HTTP token of 1 to " + MAX_NAME_LENGTH + " characters"
         ).toLowerCase(Locale.ROOT);
     }
 }

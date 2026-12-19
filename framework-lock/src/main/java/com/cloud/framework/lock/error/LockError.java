@@ -1,11 +1,11 @@
 package com.cloud.framework.lock.error;
 
-import com.cloud.framework.kernel.error.BaseError;
 import com.cloud.framework.kernel.error.ErrorCodeNamespace;
 import com.cloud.framework.kernel.error.ErrorCodePrefix;
 import com.cloud.framework.kernel.error.ErrorCodeRange;
+import com.cloud.framework.kernel.error.TechError;
 
-public enum LockError implements BaseError {
+public enum LockError implements TechError {
     CONFIGURATION_INVALID(300, "Lock configuration is invalid");
 
     private static final ErrorCodePrefix PREFIX = new ErrorCodePrefix(ErrorCodeNamespace.FRAMEWORK, 0);

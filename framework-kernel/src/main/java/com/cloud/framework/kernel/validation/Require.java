@@ -26,12 +26,8 @@ public final class Require {
     }
 
     public static <T> T satisfies(T value, Predicate<T> condition, Supplier<? extends BaseException> error) {
-        if (condition == null) {
-            throw FrameworkException.illegalArgument("condition must not be null");
-        }
-        if (error == null) {
-            throw FrameworkException.illegalArgument("error supplier must not be null");
-        }
+        notNull(condition, "condition must not be null");
+        notNull(error, "error supplier must not be null");
         return Optional.ofNullable(value).filter(condition).orElseThrow(() -> suppliedException(error));
     }
 
@@ -40,9 +36,7 @@ public final class Require {
     }
 
     public static void state(boolean condition, Supplier<? extends FrameworkException> error) {
-        if (error == null) {
-            throw FrameworkException.illegalArgument("error supplier must not be null");
-        }
+        notNull(error, "error supplier must not be null");
         if (!condition) {
             throw suppliedException(error);
         }
@@ -53,7 +47,11 @@ public final class Require {
     }
 
     public static <T> T notNull(T value, String errorMessage) {
-        return notNull(value, () -> FrameworkException.illegalArgument(errorMessage));
+        // 其他断言用此重载检查回调本身，不能再委托给依赖回调的重载。
+        if (value == null) {
+            throw FrameworkException.illegalArgument(errorMessage);
+        }
+        return value;
     }
 
     public static <T> T notNull(T value, Supplier<? extends BaseException> error) {
@@ -180,9 +178,7 @@ public final class Require {
             Function<V, K> keyMapper,
             Supplier<? extends BaseException> error
     ) {
-        if (keyMapper == null) {
-            throw FrameworkException.illegalArgument("keyMapper must not be null");
-        }
+        notNull(keyMapper, "keyMapper must not be null");
         Map<K, V> indexed = new LinkedHashMap<>();
         noNulls(values, error).forEach(value -> {
             K key = notNull(keyMapper.apply(value), error);
@@ -194,11 +190,7 @@ public final class Require {
     }
 
     private static BaseException suppliedException(Supplier<? extends BaseException> error) {
-        BaseException exception = error.get();
-        if (exception == null) {
-            throw FrameworkException.illegalArgument("error supplier must not return null");
-        }
-        return exception;
+        return notNull(error.get(), "error supplier must not return null");
     }
 
     private Require() {

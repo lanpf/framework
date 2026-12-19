@@ -5,7 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.cloud.framework.core.request.RequestError;
 import com.cloud.framework.kernel.error.BaseException;
+import com.cloud.framework.kernel.error.BizError;
+import com.cloud.framework.kernel.error.BizException;
 import com.cloud.framework.kernel.error.Error;
+import com.cloud.framework.kernel.error.ErrorCodeNamespace;
+import com.cloud.framework.kernel.error.ErrorCodePrefix;
 import com.cloud.framework.kernel.error.FrameworkError;
 import com.cloud.framework.kernel.error.FrameworkException;
 import java.util.List;
@@ -83,14 +87,33 @@ class ResultTest {
 
     @Test
     void shouldPreserveOriginalErrorCodesAndMessagesInBothResponseTypes() {
-        FrameworkException exception = FrameworkException.illegalState("executor is closed");
-
         assertThat(Result.failure(RequestError.REQUEST_INVALID))
                 .isEqualTo(Result.failure("100020", RequestError.REQUEST_INVALID.errorMessage()));
         assertThat(PageResult.failure(RequestError.REQUEST_INVALID))
                 .isEqualTo(PageResult.failure("100020", RequestError.REQUEST_INVALID.errorMessage()));
-        assertThat(Result.failure(exception)).isEqualTo(Result.failure("100002", "executor is closed"));
-        assertThat(PageResult.failure(exception)).isEqualTo(PageResult.failure("100002", "executor is closed"));
+    }
+
+    @Test
+    void shouldKeepTechnicalDiagnosticsOutOfBothResponseTypes() {
+        Throwable cause = new IllegalStateException("connection closed");
+        BaseException exception = new FrameworkException(RequestError.REQUEST_INVALID, "internal detail", cause);
+
+        assertThat(exception).hasMessage("internal detail").hasCause(cause);
+        assertThat(Result.failure(exception)).isEqualTo(Result.failure(RequestError.REQUEST_INVALID));
+        assertThat(PageResult.failure(exception)).isEqualTo(PageResult.failure(RequestError.REQUEST_INVALID));
+    }
+
+    @Test
+    void shouldReturnTheBusinessMessageWithOrWithoutACause() {
+        Throwable cause = new IllegalStateException("internal detail");
+        TestRejection rejection = new TestRejection(cause);
+        String message = TestError.REJECTED.getErrorMessage();
+
+        assertThat(rejection).hasMessage(message).hasCause(cause);
+        assertThat(rejection.getErrorMessage()).isEqualTo(message);
+        assertThat(rejection.getError()).isSameAs(TestError.REJECTED);
+        assertThat(Result.failure(rejection)).isEqualTo(Result.failure("300101", message));
+        assertThat(PageResult.failure(new TestRejection())).isEqualTo(PageResult.failure("300101", message));
     }
 
     @Test
@@ -107,5 +130,34 @@ class ResultTest {
         assertThatThrownBy(() -> PageResult.failure((BaseException) null))
                 .isInstanceOf(FrameworkException.class)
                 .hasFieldOrPropertyWithValue("errorCode", "100001");
+    }
+
+    private static final class TestRejection extends BizException {
+        private TestRejection() {
+            super(TestError.REJECTED);
+        }
+
+        private TestRejection(Throwable cause) {
+            super(TestError.REJECTED, cause);
+        }
+    }
+
+    private enum TestError implements BizError {
+        REJECTED;
+
+        @Override
+        public ErrorCodePrefix getPrefix() {
+            return new ErrorCodePrefix(ErrorCodeNamespace.BIZ, 0);
+        }
+
+        @Override
+        public int getLocalCode() {
+            return 101;
+        }
+
+        @Override
+        public String getMessage() {
+            return "订单已取消";
+        }
     }
 }
