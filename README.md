@@ -12,16 +12,26 @@
 | 预览 | audit 提供审计注解、终态记录接口和写入接口。[注解测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditTest.java)覆盖必填项、组合注解默认值和返回映射声明。[记录契约测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditRecordTest.java)覆盖终态、载荷键和写入失败示例。[Starter](../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-audit-actuator) 已有声明解析代码，调用拦截及写入仍处于草稿阶段，尚未验证运行时快照隔离和存储确认。 |
 | 跨工程限制 | [异常与响应测试](framework-core/src/test/java/com/cloud/framework/core/response/ResultTest.java)覆盖技术诊断隔离和业务消息。升级前须将直接实现 `BaseError` 或继承 `BaseException` 的类型迁移到[技术或业务分支](docs/SCOPE.md#framework-kernel)，将 `FrameworkException` 的错误参数改为 `TechError` 并重新编译。WebMVC、WebFlux 的 HTTP 状态及响应内容仍需在 Starter 联合验证。 |
 
+使用方须将 `ErrorCodeNamespace.BIZ` 迁移至 `ErrorCodeNamespace.SERVICE` 并重新编译，同时检查按枚举名保存的配置和数据。六位错误码保持不变，`BaseError` 生成的默认消息前缀随枚举名变为 `SERVICE: `。
+
 升级[消息模块](docs/SCOPE.md#framework-message)前，核对事件创建方、历史待发事件和测试数据是否具备四个非空白身份字段和发生时间。消息头构造及默认批量发布会拒绝缺失字段。自定义发布器和 Outbox 需在首次发送或写入前执行[事件校验](docs/TECH.md#事件完整性校验)。
 
 升级[锁执行器](docs/SCOPE.md#framework-lock)时，请将只执行操作并返回 `null` 的回调改用 `ThrowingRunnable`。需要表示业务结果缺失时，可让回调返回 `Optional.empty()`，外层 `Optional` 表示是否获锁。
 
+## 消费依赖
+
+只使用事件发布端口、普通响应或锁上下文时，声明对应能力模块即可。使用下列功能时，消费方还需按[依赖说明](docs/TECH.md#消费方依赖)显式声明三方库。单独导入 `framework-bom` 时，三方版本由消费方管理。
+
+- 一致性哈希分区需要 `com.google.guava:guava`。
+- 方法校验需要 `jakarta.validation:jakarta.validation-api` 和校验实现。锁及 REST 超时约束使用 `org.hibernate.validator:hibernate-validator`。
+- 复用 `MapStructConfig` 需要 `org.mapstruct:mapstruct`、编译期处理器 `org.mapstruct:mapstruct-processor` 和 Spring 组件支持。
+
 ## 构建与验证
 
-使用 JDK 17 和 Maven，在工程根目录运行。工程只交付类库，无独立启动入口。
+使用 JDK 17 和 Maven 3.9，在工程根目录运行。工程只交付类库，无独立启动入口。
 
 - `mvn test` 运行各能力模块的单元和契约测试，报告位于各模块的 `target/surefire-reports/`。
-- `mvn verify` 执行完整构建验证。工程没有独立的集成测试模块，验证范围不含真实中间件和消费方迁移。
+- `mvn verify` 运行模块测试与[独立消费验证](framework-integration-tests/README.md)，无需预先执行 `install`。验证范围不含真实中间件或下游工程迁移。
 - `mvn clean verify` 从干净的构建目录回归全部模块。使用 `mvn dependency:tree` 核对依赖版本和作用域。
 - `mvn install` 将构件安装到本地 Maven 仓库，供其他工程联调。
 

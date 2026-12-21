@@ -8,8 +8,8 @@ public enum ErrorCodeNamespace implements ErrorCodeRange {
     FRAMEWORK(100, 199),
     /** 前缀 200–299，用于网关及业务服务的入站适配器自己定义的接入错误。 */
     EDGE(200, 299),
-    /** 前缀 300–899，用于业务服务定义的领域、应用和基础设施错误。 */
-    BIZ(300, 899);
+    /** 前缀 300–899，用于服务定义的领域、应用和基础设施错误，涵盖业务拒绝和技术失败。 */
+    SERVICE(300, 899);
 
     private final int minPrefix;
     private final int maxPrefix;

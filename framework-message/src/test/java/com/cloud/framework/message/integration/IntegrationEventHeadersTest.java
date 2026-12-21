@@ -16,11 +16,12 @@ class IntegrationEventHeadersTest {
         IntegrationEvent event = new TestIntegrationEvent("event-1", "person.changed", Instant.EPOCH, "person", "person-1");
         Map<String, Object> headers = IntegrationEventHeaders.from(event);
 
-        assertEquals(4, headers.size());
-        assertEquals("event-1", headers.get(IntegrationEventMessageHeaders.EVENT_ID));
-        assertEquals("person.changed", headers.get(IntegrationEventMessageHeaders.EVENT_TYPE));
-        assertEquals("person-1", headers.get(IntegrationEventMessageHeaders.AGGREGATE_ID));
-        assertEquals("person", headers.get(IntegrationEventMessageHeaders.AGGREGATE_TYPE));
+        assertEquals(Map.of(
+                "x-event-id", "event-1",
+                "x-event-type", "person.changed",
+                "x-aggregate-id", "person-1",
+                "x-aggregate-type", "person"
+        ), headers);
     }
 
     @Test

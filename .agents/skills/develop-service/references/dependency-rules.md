@@ -1,5 +1,11 @@
 # Dependency Rules
 
+## Contents
+
+- [Module dependencies](#module-dependencies)
+- [Scopes and versions](#scopes-and-versions)
+- [Public libraries and BOMs](#public-libraries-and-boms)
+
 ## Module dependencies
 
 - **DEP-MINIMAL-001** **[REQUIRED][BASELINE]** — Each module declares only the minimum dependencies required by its current compile-time and runtime semantics.
@@ -14,7 +20,14 @@
 - **DEP-ADMISSION-REVIEW-001** **[REQUIRED][BASELINE]** — Before adding dependencies, assess maintenance, security, license, and dependency cost.
 - **DEP-MANAGED-DEPENDENCY-DECLARATION-001** **[REQUIRED][BASELINE]** — Modules directly declare dependencies whose APIs they use, with the appropriate scope. A dependency-management entry only manages the declaration.
 - **DEP-OVERLAP-001** **[REQUIRED][BASELINE]** — Do not add functionally overlapping dependencies when existing dependencies meet the need.
-- **DEP-SCOPE-USAGE-001** **[REQUIRED][BASELINE]** — Choose scope by actual use: compile for compilation requirements, test for tests, and provided only for capabilities genuinely supplied by the runtime.
+- **DEP-SCOPE-USAGE-001** **[REQUIRED][BASELINE]** — Choose Maven scope by use. Use compile for compile-time and runtime dependencies passed to consumers, runtime for runtime-only needs and test for tests. Use provided only when the environment or consumer supplies the dependency by explicit contract.
 - **DEP-OPTIONAL-001** **[REQUIRED][BASELINE]** — Use optional only for a genuinely optional capability; it is not a replacement for choosing the correct scope.
 - **DEP-SNAPSHOT-001** **[REQUIRED][BASELINE]** — SNAPSHOT dependencies are forbidden in release branches and production builds and may only be temporary in local or unpublished iteration branches.
 - **DEP-VERSION-001** **[REQUIRED][BASELINE]** — Manage third-party versions centrally; business and feature modules must not override versions independently.
+
+## Public libraries and BOMs
+
+- **DEP-LIBRARY-BOUNDARY-001** **[REQUIRED][TOPIC]** — Keep public contract modules minimal. Core abstractions must not depend on concrete adapters, auto-configuration or the assembled application. Service parent and runtime assembly requirements apply to service projects.
+- **DEP-LIBRARY-API-001** **[REQUIRED][TOPIC]** — Identify how consumers obtain types used by public supertypes, signatures, generics and required annotations at compile time and runtime. Document the conditions, provider and explicit dependencies for provided or optional capabilities. Do not rely on test classpaths or unrelated starters.
+- **DEP-BOM-COVERAGE-001** **[REQUIRED][TOPIC]** — When published modules change, reconcile the build module list, published artifacts and BOM coverage. Each managed artifact must resolve to the expected version. Consumers still declare dependencies explicitly.
+- **DEP-CONSUMER-VERIFICATION-001** **[REQUIRED][TOPIC]** — After changes to API dependencies, transitivity or BOM coverage, verify published POMs and artifacts in an isolated consumer using only documented dependencies. Compile a minimal API call and exercise runtime dependencies where relevant. Check missing types and accidental implementations. Test each BOM entry independently with versionless managed dependencies.

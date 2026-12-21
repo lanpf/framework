@@ -139,8 +139,8 @@ class FrameworkErrorTest {
         assertThat(ErrorCodeNamespace.FRAMEWORK.max()).isEqualTo(199999);
         assertThat(ErrorCodeNamespace.EDGE.min()).isEqualTo(200000);
         assertThat(ErrorCodeNamespace.EDGE.max()).isEqualTo(299999);
-        assertThat(ErrorCodeNamespace.BIZ.min()).isEqualTo(300000);
-        assertThat(ErrorCodeNamespace.BIZ.max()).isEqualTo(899999);
+        assertThat(ErrorCodeNamespace.SERVICE.min()).isEqualTo(300000);
+        assertThat(ErrorCodeNamespace.SERVICE.max()).isEqualTo(899999);
     }
 
     @Test

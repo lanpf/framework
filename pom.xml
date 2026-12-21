@@ -23,6 +23,7 @@
         <module>framework-id</module>
         <module>framework-persistence</module>
         <module>framework-lock</module>
+        <module>framework-integration-tests</module>
     </modules>
 
     <properties>

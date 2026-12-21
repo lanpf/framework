@@ -107,7 +107,7 @@ class ResultTest {
     void shouldReturnTheBusinessMessageWithOrWithoutACause() {
         Throwable cause = new IllegalStateException("internal detail");
         TestRejection rejection = new TestRejection(cause);
-        String message = TestError.REJECTED.getErrorMessage();
+        String message = "SERVICE: 订单已取消";
 
         assertThat(rejection).hasMessage(message).hasCause(cause);
         assertThat(rejection.getErrorMessage()).isEqualTo(message);
@@ -147,7 +147,7 @@ class ResultTest {
 
         @Override
         public ErrorCodePrefix getPrefix() {
-            return new ErrorCodePrefix(ErrorCodeNamespace.BIZ, 0);
+            return new ErrorCodePrefix(ErrorCodeNamespace.SERVICE, 0);
         }
 
         @Override

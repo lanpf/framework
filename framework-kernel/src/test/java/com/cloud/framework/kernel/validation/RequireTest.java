@@ -28,7 +28,7 @@ class RequireTest {
 
         @Override
         public ErrorCodePrefix getPrefix() {
-            return new ErrorCodePrefix(ErrorCodeNamespace.BIZ, 0);
+            return new ErrorCodePrefix(ErrorCodeNamespace.SERVICE, 0);
         }
 
         @Override

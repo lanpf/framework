@@ -1,5 +1,11 @@
 # Unit Testing Rules
 
+## Contents
+
+- [Phase and boundaries](#phase-and-boundaries)
+- [Structure and naming](#structure-and-naming)
+- [Public contract regression](#public-contract-regression)
+
 ## Phase and boundaries
 
 - **TEST-PHASE-001** **[DEFAULT][BASELINE]** — Prefer fast unit and module-contract tests during development. Write and run a focused integration regression with the change when SQL, transaction commit, wiring, or middleware semantics matter.
@@ -13,3 +19,8 @@
 - **TEST-UNIT-CLASS-NAME-001** **[REQUIRED][BASELINE]** — Name unit and module contract tests `*Test`.
 - **TEST-UNIT-RUNNER-001** **[REQUIRED][BASELINE]** — Run unit and module contract tests with Maven Surefire in the test phase.
 - **TEST-METHOD-NAME-001** **[DEFAULT][BASELINE]** — Name test methods `should<ExpectedBehavior>` to state the observable behavior directly.
+
+## Public contract regression
+
+- **TEST-CONTRACT-BEHAVIOR-001** **[REQUIRED][TOPIC]** — For new or changed public contracts, cover affected normal results, boundary inputs and failures close to the implementation. Assert both expected and prohibited side effects. Use integration tests for real wiring or collaboration across module implementations.
+- **TEST-CONTRACT-STABILITY-001** **[REQUIRED][TOPIC]** — Assert stable protocol values such as published error codes against independent literals or published fixtures. Do not derive expectations from the same enum, constant or generator as the actual result.

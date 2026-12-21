@@ -1,0 +1,15 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>example</groupId>
+        <artifactId>consumers</artifactId>
+        <version>1</version>
+    </parent>
+    <artifactId>kernel</artifactId>
+    <dependencies>
+        <dependency>
+            <groupId>com.cloud</groupId>
+            <artifactId>framework-kernel</artifactId>
+        </dependency>
+    </dependencies>
+</project>

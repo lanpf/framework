@@ -1,5 +1,11 @@
 # Integration Testing Rules
 
+## Contents
+
+- [Phase and boundaries](#phase-and-boundaries)
+- [Structure, documentation, and observation](#structure,-documentation,-and-observation)
+- [Real adapters and cross-module contracts](#real-adapters-and-cross-module-contracts)
+
 ## Phase and boundaries
 
 - **TEST-PHASE-002** **[REQUIRED][TOPIC]** — Use focused integration regressions during development or in PRs. Smoke testing verifies critical paths and the deployment environment.
@@ -23,3 +29,8 @@
 - **TEST-MODULE-README-001** **[REQUIRED][TOPIC]** — A standalone test module README contains only coverage, environment requirements, unified execution, report location, and documentation index.
 - **TEST-SCENARIO-DOC-LOCATION-001** **[REQUIRED][TOPIC]** — Put detailed integration scenarios in the standalone test module's `docs/<TestClass>.md`.
 - **TEST-OBSERVABLE-001** **[REQUIRED][TOPIC]** — Provide observation steps for fault drills and scenarios requiring manual interpretation. For automated regressions, use reproducible assertions and failure diagnostics.
+
+## Real adapters and cross-module contracts
+
+- **TEST-INTEGRATION-BOUNDARY-001** **[REQUIRED][TOPIC]** — When correctness depends on wiring, proxy interception, transactions or middleware, exercise the actual affected entry point and implementation. Assert visible results and side effects. Direct target calls or mocks of the adapter under test cannot prove boundary behavior.
+- **TEST-INTEGRATION-PARITY-001** **[DEFAULT][TOPIC]** — For multiple adapters of one contract, reuse inputs and expectations across affected adapters. Verify protocol-specific behavior separately.
