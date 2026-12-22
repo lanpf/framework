@@ -13,6 +13,6 @@ public abstract non-sealed class BizException extends BaseException {
 
     @Override
     public final String getErrorMessage() {
-        return getMessage();
+        return super.getMessage();
     }
 }

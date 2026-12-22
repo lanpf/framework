@@ -12,10 +12,69 @@ import com.cloud.framework.kernel.error.ErrorCodeNamespace;
 import com.cloud.framework.kernel.error.ErrorCodePrefix;
 import com.cloud.framework.kernel.error.FrameworkError;
 import com.cloud.framework.kernel.error.FrameworkException;
+import java.util.Arrays;
 import java.util.List;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 class ResultTest {
+
+    @Test
+    void shouldRejectMissingCodesThroughConstructorsAndFailureFactories() {
+        for (String code : Arrays.asList(null, "", "  ")) {
+            assertInvalidCode(() -> new Result<>(code, "invalid", null));
+            assertInvalidCode(() -> new PageResult<>(code, "invalid", null, null));
+            assertInvalidCode(() -> Result.failure(code, "invalid"));
+            assertInvalidCode(() -> PageResult.failure(code, "invalid"));
+        }
+    }
+
+    @Test
+    void shouldRejectTheSuccessCodeFromEveryFailureFactory() {
+        Error error = new Error() {
+            @Override
+            public String getErrorCode() { return "0"; }
+
+            @Override
+            public String getErrorMessage() { return "invalid"; }
+        };
+        BaseException exception = new BizException(TestError.REJECTED) {
+            @Override
+            public String getErrorCode() { return "0"; }
+        };
+        assertInvalidCode(() -> Result.failure("0", "invalid"));
+        assertInvalidCode(() -> PageResult.failure("0", "invalid"));
+        assertInvalidCode(() -> Result.failure(error));
+        assertInvalidCode(() -> PageResult.failure(error));
+        assertInvalidCode(() -> Result.failure(exception));
+        assertInvalidCode(() -> PageResult.failure(exception));
+    }
+
+    private static void assertInvalidCode(ThrowingCallable call) {
+        assertThatThrownBy(call).isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
+    }
+
+    @Test
+    void shouldUseCapturedBusinessMessageEvenWhenTheSubclassOverridesGetMessage() {
+        BizException rejection = new BizException(TestError.REJECTED) {
+            @Override
+            public String getMessage() { return "internal detail"; }
+        };
+        assertThat(rejection.getErrorMessage()).isEqualTo("SERVICE: 订单已取消");
+        assertThat(Result.failure(rejection)).isEqualTo(Result.failure(TestError.REJECTED));
+        assertThat(PageResult.failure(rejection)).isEqualTo(PageResult.failure(TestError.REJECTED));
+    }
+
+    @Test
+    void shouldUseOriginalTechnicalErrorEvenWhenTheSubclassOverridesGetError() {
+        FrameworkException failure = new FrameworkException(RequestError.REQUEST_INVALID, "internal detail") {
+            @Override
+            public Error getError() { return FrameworkError.INTERNAL_ERROR; }
+        };
+        assertThat(Result.failure(failure)).isEqualTo(Result.failure(RequestError.REQUEST_INVALID));
+        assertThat(PageResult.failure(failure)).isEqualTo(PageResult.failure(RequestError.REQUEST_INVALID));
+    }
 
     @Test
     void shouldCreateSuccessResult() {
@@ -23,11 +82,11 @@ class ResultTest {
 
         assertThat(result).isInstanceOf(BaseResult.class);
         assertThat(result.isSuccess()).isTrue();
-        assertThat(result.code()).isEqualTo(BaseResult.DEFAULT_SUCCESS_CODE);
-        assertThat(result.message()).isEqualTo(BaseResult.DEFAULT_SUCCESS_MESSAGE);
+        assertThat(result.code()).isEqualTo("0");
+        assertThat(result.message()).isEqualTo("SUCCESS");
         assertThat(result.data()).isEqualTo("ok");
-        assertThat(result.getCode()).isEqualTo(BaseResult.DEFAULT_SUCCESS_CODE);
-        assertThat(result.getMessage()).isEqualTo(BaseResult.DEFAULT_SUCCESS_MESSAGE);
+        assertThat(result.getCode()).isEqualTo("0");
+        assertThat(result.getMessage()).isEqualTo("SUCCESS");
         assertThat(result.getData()).isEqualTo("ok");
     }
 
@@ -44,6 +103,10 @@ class ResultTest {
 
         assertThat(result).isInstanceOf(BaseResult.class);
         assertThat(result.isSuccess()).isTrue();
+        assertThat(result.code()).isEqualTo("0");
+        assertThat(result.message()).isEqualTo("SUCCESS");
+        assertThat(result.getCode()).isEqualTo("0");
+        assertThat(result.getMessage()).isEqualTo("SUCCESS");
         assertThat(result.data()).containsExactly("a", "b");
         assertThat(result.total()).isEqualTo(2L);
         assertThat(result.getData()).containsExactly("a", "b");

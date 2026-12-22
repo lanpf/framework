@@ -50,12 +50,30 @@ class EntityIdTest {
 
             @Override
             protected void validate() {
+                super.validate();
                 if (value() == null || value().isEmpty()) {
                     throw new IllegalArgumentException("normalized ID must not be empty");
                 }
             }
         }
 
+        class NumericId extends NormalizedId {
+            NumericId(String value) {
+                super(value);
+            }
+
+            @Override
+            protected void validate() {
+                super.validate();
+                if (!value().matches("[0-9]+")) {
+                    throw new IllegalArgumentException("normalized ID must contain only digits");
+                }
+            }
+        }
+
+        assertThat(new NumericId(" 1001 ").getValue()).isEqualTo("1001");
+        assertThatThrownBy(() -> new NumericId(" ")).hasMessage("normalized ID must not be empty");
+        assertThatThrownBy(() -> new NumericId(" A ")).hasMessage("normalized ID must contain only digits");
         assertThat(new NormalizedId(" 1001 ").getValue()).isEqualTo("1001");
         assertThatThrownBy(() -> new NormalizedId(" ")).hasMessage("normalized ID must not be empty");
         assertThatThrownBy(() -> new NormalizedId(null)).hasMessage("normalized ID must not be empty");

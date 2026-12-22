@@ -10,6 +10,15 @@ import org.junit.jupiter.api.Test;
 class LockContextTest {
 
     @Test
+    void shouldAcceptOnlyWaitTimesRepresentableInNanoseconds() {
+        Duration maximum = Duration.ofNanos(Long.MAX_VALUE);
+        assertThat(new LockContext(maximum, "order").waitTime().toNanos()).isEqualTo(Long.MAX_VALUE);
+        assertThatThrownBy(() -> new LockContext(maximum.plusNanos(1), "order"))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
+    }
+
+    @Test
     void shouldExposeWaitTimeAndLockNames() {
         LockContext context = new LockContext(Duration.ofSeconds(3), "order", "1001");
 

@@ -26,12 +26,10 @@ public class DefaultLockExecutor implements LockExecutor {
             return Optional.empty();
         }
 
-        try {
+        try (LockRelease ignored = lock::unlock) {
             T result = callable.call();
             Require.state(result != null, "callable must not return null");
             return Optional.of(result);
-        } finally {
-            lock.unlock();
         }
     }
 
@@ -40,5 +38,11 @@ public class DefaultLockExecutor implements LockExecutor {
             return lock.tryLock();
         }
         return lock.tryLock(waitTime.toNanos(), TimeUnit.NANOSECONDS);
+    }
+
+    @FunctionalInterface
+    private interface LockRelease extends AutoCloseable {
+        @Override
+        void close();
     }
 }

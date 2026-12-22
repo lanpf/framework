@@ -12,10 +12,12 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.regex.Pattern;
 import javax.xml.parsers.DocumentBuilderFactory;
+import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
+import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -80,7 +82,7 @@ class ConsumerIT {
         // Exclude Failsafe's own dependencies, including all reactor modules and JUnit.
         Thread thread = Thread.currentThread();
         ClassLoader previous = thread.getContextClassLoader();
-        try (var loader = new URLClassLoader(urls.toArray(URL[]::new), ClassLoader.getPlatformClassLoader())) {
+        try (URLClassLoader loader = new URLClassLoader(urls.toArray(URL[]::new), ClassLoader.getPlatformClassLoader())) {
             thread.setContextClassLoader(loader);
             Callable<?> probe = (Callable<?>) loader.loadClass("Probe").getConstructor().newInstance();
             assertEquals(Boolean.TRUE, probe.call(), sample);
@@ -99,9 +101,9 @@ class ConsumerIT {
     }
 
     private static Set<String> values(Path pom, String expression) throws Exception {
-        var document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom.toFile());
-        var xpath = XPathFactory.newInstance().newXPath();
-        var nodes = (NodeList) xpath.evaluate(expression, document, XPathConstants.NODESET);
+        Document document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(pom.toFile());
+        XPath xpath = XPathFactory.newInstance().newXPath();
+        NodeList nodes = (NodeList) xpath.evaluate(expression, document, XPathConstants.NODESET);
         Set<String> result = new HashSet<>();
         for (int i = 0; i < nodes.getLength(); i++) {
             result.add(nodes.item(i).getTextContent().strip());

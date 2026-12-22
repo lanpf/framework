@@ -9,14 +9,16 @@
 | 状态 | 能力与验证范围 |
 | --- | --- |
 | 可用 | kernel、core、domain、id、message、persistence、lock 提供下表所列契约和本地实现。模块测试覆盖[错误码](framework-kernel/src/test/java/com/cloud/framework/kernel/error/FrameworkErrorTest.java)、[响应载荷](framework-core/src/test/java/com/cloud/framework/core/response/ResponsePayloadContractTest.java)、[消息头](framework-message/src/test/java/com/cloud/framework/message/integration/IntegrationEventHeadersTest.java)、[发布与 Outbox 参数校验](framework-message/src/test/java/com/cloud/framework/message/integration/IntegrationEventValidationTest.java)和[锁执行](framework-lock/src/test/java/com/cloud/framework/lock/DefaultLockExecutorTest.java)等行为。 |
-| 预览 | audit 提供审计注解、终态记录接口和写入接口。[注解测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditTest.java)覆盖必填项、组合注解默认值和返回映射声明。[记录契约测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditRecordTest.java)覆盖终态、载荷键和写入失败示例。[Starter](../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-audit-actuator) 已有声明解析代码，调用拦截及写入仍处于草稿阶段，尚未验证运行时快照隔离和存储确认。 |
+| 预览 | audit 提供审计注解、终态记录接口和写入接口。[注解测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditTest.java)覆盖必填项、组合注解默认值和返回映射声明。[记录契约测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditRecordTest.java)覆盖终态、载荷键和写入失败示例。相邻 [Starter](../framework-starter/docs/SCOPE.md#framework-starter-audit-actuator) 工作区已实现同步方法拦截和 Actuator 写入。[独立集成场景](../framework-starter/framework-starter-tests/framework-starter-audit-actuator-test/docs/MethodAuditIT.md)覆盖快照隔离、写入确认及失败交接。该验证由 Starter 单独执行，正式支持范围以所选版本为准。 |
 | 跨工程限制 | [异常与响应测试](framework-core/src/test/java/com/cloud/framework/core/response/ResultTest.java)覆盖技术诊断隔离和业务消息。升级前须将直接实现 `BaseError` 或继承 `BaseException` 的类型迁移到[技术或业务分支](docs/SCOPE.md#framework-kernel)，将 `FrameworkException` 的错误参数改为 `TechError` 并重新编译。WebMVC、WebFlux 的 HTTP 状态及响应内容仍需在 Starter 联合验证。 |
 
 使用方须将 `ErrorCodeNamespace.BIZ` 迁移至 `ErrorCodeNamespace.SERVICE` 并重新编译，同时检查按枚举名保存的配置和数据。六位错误码保持不变，`BaseError` 生成的默认消息前缀随枚举名变为 `SERVICE: `。
 
 升级[消息模块](docs/SCOPE.md#framework-message)前，核对事件创建方、历史待发事件和测试数据是否具备四个非空白身份字段和发生时间。消息头构造及默认批量发布会拒绝缺失字段。自定义发布器和 Outbox 需在首次发送或写入前执行[事件校验](docs/TECH.md#事件完整性校验)。
 
-升级[锁执行器](docs/SCOPE.md#framework-lock)时，请将只执行操作并返回 `null` 的回调改用 `ThrowingRunnable`。需要表示业务结果缺失时，可让回调返回 `Optional.empty()`，外层 `Optional` 表示是否获锁。
+升级[响应契约](docs/SCOPE.md#framework-core)时，检查直接构造和反序列化的响应是否包含非空白响应码。所有 `failure` 入口都拒绝成功码 `0`，成功响应请使用 `success`。
+
+升级[锁执行器](docs/SCOPE.md#framework-lock)时，等待时间超过 `Long.MAX_VALUE` 纳秒会在构造 `LockContext` 时被拒绝。请将只执行操作并返回 `null` 的回调改用 `ThrowingRunnable`。需要表示业务结果缺失时，可让回调返回 `Optional.empty()`，外层 `Optional` 表示是否获锁。
 
 ## 消费依赖
 

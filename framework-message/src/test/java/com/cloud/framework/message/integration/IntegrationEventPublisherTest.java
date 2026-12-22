@@ -18,9 +18,13 @@ class IntegrationEventPublisherTest {
         IntegrationEventPublisher publisher = published::add;
 
         assertThatThrownBy(() -> publisher.publishAll(null))
-                .isInstanceOf(FrameworkException.class).hasMessage("events must not be null or empty");
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("events must not be null or empty");
         assertThatThrownBy(() -> publisher.publishAll(List.of()))
-                .isInstanceOf(FrameworkException.class).hasMessage("events must not be null or empty");
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("events must not be null or empty");
         assertThat(published).isEmpty();
     }
 

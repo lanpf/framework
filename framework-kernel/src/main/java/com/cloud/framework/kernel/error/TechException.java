@@ -21,6 +21,6 @@ public abstract non-sealed class TechException extends BaseException {
 
     @Override
     public final String getErrorMessage() {
-        return getError().getErrorMessage();
+        return super.getError().getErrorMessage();
     }
 }

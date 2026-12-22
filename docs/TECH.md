@@ -55,9 +55,9 @@ Failsafe 运行 [ConsumerIT](../framework-integration-tests/src/test/java/com/cl
 
 - HTTP 绑定分两步完成。Web Starter 先反序列化请求，再回填可信上下文并触发校验。core 只定义可绑定类型和[共享请求头](PROTOCOL.md#http-请求头)。
 - 锁方法的参数约束由接口声明。Bean Validation 用 `@NotEmpty` 校验键段数组，`LockContext` 在复制后逐项拒绝空白或缺失的键段。`@NotBlank` 直接标在可变参数上会对整个数组求值。构造器和执行器保留显式检查，覆盖无代理调用。
-- 锁执行器将键段交给 `LockProvider`，由适配器解析实际资源名。执行器拿到 JDK 锁后尝试获取，成功才执行回调，并在 `finally` 中释放。这样 lock 无需依赖 core 或 Redis 客户端。
+- 锁执行器将键段交给 `LockProvider`，由适配器解析实际资源名。仅在获锁后，执行器才将 `lock::unlock` 绑定到私有的 `LockRelease` 接口（继承 `AutoCloseable`），并在 `try-with-resources` 中执行回调和返回值检查。退出作用域时由当前线程释放锁，遵循[默认执行器的异常处理约定](SCOPE.md#framework-lock)。这样 lock 无需依赖 core 或 Redis 客户端。
 - 原始领域事件通过 `DomainEventStore` 追加，由 EventStore 适配器在构造持久化信封时分配记录 ID。集成事件由独立的 message 契约表达，业务写入和 Outbox 的事务协作由使用方与适配器完成。
-- audit 仅依赖 JDK。声明解析、调用拦截和记录构造的设计见 [Starter 方法审计](../../framework-starter/docs/DESIGN.md#actuator-方法审计)。
+- audit 仅依赖 JDK。声明解析、调用拦截和记录构造的设计见 [Starter 方法审计](../../framework-starter/docs/TECH.md#actuator-方法审计)。
 
 ## 事件完整性校验
 
@@ -85,7 +85,7 @@ Failsafe 运行 [ConsumerIT](../framework-integration-tests/src/test/java/com/cl
 
 ## 异常与响应转换
 
-错误码命名空间标识契约所有者。异常类型决定消息来源。例如业务服务的数据库错误可以使用 `SERVICE` 前缀并实现 `TechError`。错误定义应保持稳定，技术异常通过原始错误对象读取标准消息，错误码则在构造时保存。
+错误码命名空间标识契约所有者。异常类型决定消息来源。例如业务服务的数据库错误可以使用 `SERVICE` 前缀并实现 `TechError`。错误定义应保持稳定，错误码在构造时保存。技术异常的公开消息取自构造时传入的原始错误对象，业务异常的公开消息取自构造时保存的业务消息。子类覆盖 `getError()` 或 `getMessage()` 不会改变这两个分支的 `getErrorMessage()`。
 
 普通和分页响应调用同一组异常访问器，无需依赖具体异常类型。新技术异常继承 `TechException`，业务异常继承 `BizException`。后者仅接受业务错误及可选原因，避免调用点替换业务消息。
 

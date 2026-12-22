@@ -14,7 +14,7 @@
 
 ## 协作契约
 
-- 本工程与 `framework-starter` 的契约：`framework-*` 契约由本工程定义并保持稳定，`framework-starter` 依赖这些契约完成技术适配；契约需要变更时两侧同步更新，对方负责的适配契约见 [framework-starter 职责](../../framework-starter/docs/RESPONSIBILITIES.md)，不复制其内容。
+- 本工程与 `framework-starter` 的契约：`framework-*` 契约由本工程定义并保持稳定，`framework-starter` 依赖这些契约完成技术适配；契约需要变更时两侧同步更新，对方负责的适配契约见 [framework-starter 职责](../../framework-starter/docs/SCOPE.md)，不复制其内容。
 
 ## 公开能力与保证
 
@@ -51,7 +51,7 @@
 - 使用方只声明审计所需字段。适配器负责从可信来源取得操作者，按统一策略保护敏感值，避免记录完整请求、响应或内部异常诊断。构造方须在各自的提取时点冻结嵌套容器和可变值，业务对象后续变更不得影响记录。
 - `AuditRecorder<R extends AuditRecord>` 通过受控通道逐条写入，不采样或静默丢弃。正常返回表示写入已按实现约定得到确认，失败时抛出异常。写入失败与被审计操作的终态分别处理。
 
-[模块目录](../framework-audit/) · 扩展实现 [`framework-starter-audit-actuator`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-audit-actuator) · [审计技术设计](../../framework-starter/docs/DESIGN.md#actuator-方法审计)
+[模块目录](../framework-audit/) · 扩展实现 [`framework-starter-audit-actuator`](../../framework-starter/docs/SCOPE.md#framework-starter-audit-actuator) · [审计技术设计](../../framework-starter/docs/TECH.md#actuator-方法审计)
 
 ### `framework-core`
 
@@ -61,14 +61,14 @@
 - `RequestHeader` 统一声明已登记的 App、Client、用户、会话和签名请求头，`headerName()` 返回线上的规范名称，`HeaderType` 表示用途分类。`normalizeName()` 校验 HTTP 字段名并生成小写比较键，遇到空白或其他非法字符时拒绝。`fromName()` 对 `null` 或合法但未登记的名称返回空，`fromType()` 返回相应分类的不可变集合。
 - 分页请求通过 `Pagination` 声明页码和页大小，默认值分别为 1 和 20，页大小上限为 200。只含分页参数时可用 `PageQueryRequest`，需要其他字段时由请求类型实现 `Pagination`。`PageQuery` 是解析默认值后的不可变查询条件，提供从零开始的页号及偏移量换算，并拒绝非法页码或页大小。
 - 内部分页数据：core 提供 `PagedList<T>`，适用于领域、application 和持久化端口的页数据交换，不携带 API 响应码。null 列表归一为空；列表结构与输入隔离且不可修改，元素引用共享，null 元素使用框架技术错误拒绝。
-- 响应契约：API 响应信封使用 `Result<T>`、`PageResult<T>`，共同契约由 `BaseResult` 表达（成功码 `0`、成功消息 `SUCCESS`）。失败响应不得携带数据。`Result<T>` 保留原始 payload 引用，不接管其状态所有权，不承诺快照或深层不可变；使用方按 payload 自身契约负责所需的隔离及发布期间稳定性。`PageResult<T>` 成功时缺失的列表归一为空，隔离原列表的结构变更，元素引用仍共享；失败时数据为 null。
+- 响应契约：API 响应信封使用 `Result<T>`、`PageResult<T>`，共同契约由 `BaseResult` 表达（成功码 `0`、成功消息 `SUCCESS`）。响应码不能为 null 或空白。所有 `failure` 工厂都拒绝成功码 `0`，失败响应不得携带数据。`Result<T>` 保留原始 payload 引用，不接管其状态所有权，不承诺快照或深层不可变；使用方按 payload 自身契约负责所需的隔离及发布期间稳定性。`PageResult<T>` 成功时缺失的列表归一为空，隔离原列表的结构变更，元素引用仍共享；失败时数据为 null。
 - `Result.failure(BaseException)` 和 `PageResult.failure(BaseException)` 使用异常捕获的错误码和对外消息。直接传入字符串时，由调用方保证消息适合公开。
 - `RequestError` 定义请求校验失败、请求体格式错误和请求被拒绝的共享错误码，复用 `framework-kernel` 的错误码契约。
 - `NullSafe` 适用于 `null` 与空容器等价的场景。`visit()` 跳过 `null` 容器，`copyTo*()` 返回不可修改的浅复制，并将 `null` 容器归一为空。`copyToOrderedSet()` 和 `copyToOrderedMap()` 保留输入的迭代顺序。遍历和复制均拒绝 `null` 元素、键和值。
 - 命名空间与资源命名：`Namespaced` 声明命名空间载体，`NamespaceResolver` 解析命名空间前缀，`ResourceNameResolver` 把业务键段解析为最终资源名（分隔符 `:`，跳过空白键段）；`DefaultResourceNameResolver` 只拼接键段，`NamespacedResourceNameResolver` 在键段前注入命名空间。
 - 其它基础能力：`RestClientProperties` 提供连接/读取超时的配置默认值与约束；`MapStructConfig` 提供组件模型为 Spring、未映射目标字段按 ERROR 校验的公共 Mapper 配置。
 
-[模块目录](../framework-core/) · 扩展实现 [`framework-starter-autoconfigure`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-autoconfigure)、[`framework-starter-webmvc`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-webmvc)、[`framework-starter-webflux`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-webflux)
+[模块目录](../framework-core/) · 扩展实现 [`framework-starter-autoconfigure`](../../framework-starter/docs/SCOPE.md#framework-starter-autoconfigure)、[`framework-starter-webmvc`](../../framework-starter/docs/SCOPE.md#framework-starter-webmvc)、[`framework-starter-webflux`](../../framework-starter/docs/SCOPE.md#framework-starter-webflux)
 
 ### `framework-domain`
 
@@ -78,14 +78,14 @@
 - 领域事件的 `occurredAt` 使用 `Instant`，由事件创建者显式传入，`AbstractDomainEvent` 在构造时拒绝缺失，不在事件模型内部获取当前时间；事件类型默认取类名。
 - `DomainEventStore` 是领域事件追加端口；`DomainEffect` 表达携带领域事件的处理效果，`getEvents()` 委托给原有的 `events()`。
 
-[模块目录](../framework-domain/) · 扩展实现 [`framework-starter-domain-eventstore`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-domain-eventstore)
+[模块目录](../framework-domain/) · 扩展实现 [`framework-starter-domain-eventstore`](../../framework-starter/docs/SCOPE.md#framework-starter-domain-eventstore)
 
 ### `framework-id`
 
 - 提供通用 `IdGenerator<T>`、`LongIdGenerator` 发号抽象，按 generator name 取号，不绑定 JDBC、Zookeeper 或其他运行技术。
 - 每个聚合根使用独立 generator name；领域事件 ID 适配同样使用独立 generator name。
 
-[模块目录](../framework-id/) · 扩展实现 [`framework-starter-id-cosid`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-id-cosid)
+[模块目录](../framework-id/) · 扩展实现 [`framework-starter-id-cosid`](../../framework-starter/docs/SCOPE.md#framework-starter-id-cosid)
 
 ### `framework-persistence`
 
@@ -93,17 +93,18 @@
 - `PersistenceProperties` 承载数据库类型（默认 `mysql`）与表命名 prefix、suffix（默认 `_d_o`）的配置默认值。
 - `PersistenceTableNaming` 只做先剥离既有 suffix、再幂等补全 prefix 的命名处理，不承担具体技术的名称转换；技术差异由对应 starter 适配。
 
-[模块目录](../framework-persistence/) · 扩展实现 [`framework-starter-persistence-jpa`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-persistence-jpa)、[`framework-starter-persistence-mybatisplus`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-persistence-mybatisplus)
+[模块目录](../framework-persistence/) · 扩展实现 [`framework-starter-persistence-jpa`](../../framework-starter/docs/SCOPE.md#framework-starter-persistence-jpa)、[`framework-starter-persistence-mybatisplus`](../../framework-starter/docs/SCOPE.md#framework-starter-persistence-mybatisplus)
 
 ### `framework-lock`
 
 - 提供与存储技术无关的锁上下文、锁执行器和锁提供者抽象。
-- `LockContext` 提供锁上下文：构造时校验等待时间（非空、非负，缺省零等待）与锁键段（非空、无空白项），非法输入直接拒绝。
+- `LockContext` 提供锁上下文：构造时校验等待时间（非空、非负，最大为 `Long.MAX_VALUE` 纳秒，缺省零等待）与锁键段（非空、无空白项），非法输入直接拒绝。
 - `LockProvider` 把锁键段解析为 JDK `Lock`；`LockExecutor` 负责获取、执行和释放锁，支持有返回值与无返回值回调，未获取到锁时通过空 Optional 或 false 表示未执行；`DefaultLockExecutor` 为默认实现。
 - `Callable` 必须返回非空值。只有未获锁时才返回空 `Optional`。回调返回 `null` 时，默认执行器释放锁并抛出 `FrameworkException`（`100002`）。此时回调已经运行，不能按未获锁重试。无返回值操作使用 `ThrowingRunnable`，成功执行返回 `true`。
+- 默认执行器在回调结束后释放锁。仅释放失败时直接抛出释放异常。回调或返回值检查与释放同时失败时，遵循 JDK 的异常抑制规则。通常保留前者为主异常，可通过 `getSuppressed()` 查看释放异常。若两次抛出同一个异常实例，JDK 禁止自抑制，会抛出 `IllegalArgumentException`。
 - `LockContext` 在构造时复制键段数组，`lockNames()` 和 `getLockNames()` 每次均返回副本。
 
-[模块目录](../framework-lock/) · 扩展实现 [`framework-starter-lock-redis`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-lock-redis)
+[模块目录](../framework-lock/) · 扩展实现 [`framework-starter-lock-redis`](../../framework-starter/docs/SCOPE.md#framework-starter-lock-redis)
 
 ### `framework-message`
 
@@ -116,7 +117,7 @@
 - 分区选择通过 `MessageQueueSelector` 表达，内置哈希取模（`HashMessageQueueSelector`）与一致性哈希（`ConsistentHashMessageQueueSelector`）实现；分区和延迟消息分别通过 `PartitionedOperations`、`DelayedOperations` 表达，不绑定 RabbitMQ、RocketMQ 或 Kafka。
 - 消息转换默认名称由 `MessageConverterNames` 声明。
 
-[模块目录](../framework-message/) · 扩展实现 [`framework-starter-message`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-message)、[`framework-starter-message-rabbitmq`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-message-rabbitmq)、[`framework-starter-outbox`](../../framework-starter/docs/RESPONSIBILITIES.md#framework-starter-outbox)
+[模块目录](../framework-message/) · 扩展实现 [`framework-starter-message`](../../framework-starter/docs/SCOPE.md#framework-starter-message)、[`framework-starter-message-rabbitmq`](../../framework-starter/docs/SCOPE.md#framework-starter-message-rabbitmq)、[`framework-starter-outbox`](../../framework-starter/docs/SCOPE.md#framework-starter-outbox)
 
 ## 保证边界
 

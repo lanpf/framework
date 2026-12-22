@@ -15,6 +15,7 @@ import com.cloud.framework.kernel.validation.Require;
 public record Result<T>(String code, String message, T data) implements BaseResult {
 
     public Result {
+        Require.notBlank(code, "code must not be null or blank");
         if (!DEFAULT_SUCCESS_CODE.equals(code) && data != null) {
             throw FrameworkException.illegalArgument("data must be null if response code is not success");
         }
@@ -41,7 +42,8 @@ public record Result<T>(String code, String message, T data) implements BaseResu
     }
 
     public static <T> Result<T> failure(String code, String message) {
-        Require.notBlank(code, "code must not be null or blank");
+        Require.satisfies(code, value -> !DEFAULT_SUCCESS_CODE.equals(value),
+                "Failure code must not be null or equal to the success code");
         return new Result<>(code, message, null);
     }
 

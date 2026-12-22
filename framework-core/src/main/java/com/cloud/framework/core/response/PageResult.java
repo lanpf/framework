@@ -21,6 +21,7 @@ public record PageResult<T>(String code, String message, List<T> data, Long tota
      * @param total total item count, retained as supplied
      */
     public PageResult {
+        Require.notBlank(code, "code must not be null or blank");
         if (!DEFAULT_SUCCESS_CODE.equals(code) && data != null) {
             throw FrameworkException.illegalArgument("Data must be null if response code is not success");
         }
@@ -52,7 +53,8 @@ public record PageResult<T>(String code, String message, List<T> data, Long tota
     }
 
     public static <T> PageResult<T> failure(String code, String message) {
-        Require.notBlank(code, "code must not be null or blank");
+        Require.satisfies(code, value -> !DEFAULT_SUCCESS_CODE.equals(value),
+                "Failure code must not be null or equal to the success code");
         return new PageResult<>(code, message, null, null);
     }
 

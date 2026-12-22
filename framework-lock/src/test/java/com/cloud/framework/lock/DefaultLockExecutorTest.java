@@ -17,10 +17,89 @@ import java.util.concurrent.locks.ReentrantLock;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DefaultLockExecutorTest {
+
+    @Test
+    void shouldPreserveCallableFailureWhenUnlockAlsoFails() {
+        FailingUnlock lock = new FailingUnlock();
+        DefaultLockExecutor executor = new DefaultLockExecutor(names -> lock);
+        Exception primary = new Exception("callback failed");
+        Callable<String> callback = () -> { throw primary; };
+
+        Exception thrown = assertThrows(Exception.class,
+                () -> executor.execute(new LockContext("order"), callback));
+
+        assertSame(primary, thrown);
+        assertArrayEquals(new Throwable[]{lock.failure}, thrown.getSuppressed());
+        assertFalse(lock.isLocked());
+    }
+
+    @Test
+    void shouldPreserveRunnableErrorWhenUnlockAlsoFails() {
+        FailingUnlock lock = new FailingUnlock();
+        DefaultLockExecutor executor = new DefaultLockExecutor(names -> lock);
+        AssertionError primary = new AssertionError("callback failed");
+        LockExecutor.ThrowingRunnable callback = () -> { throw primary; };
+
+        AssertionError thrown = assertThrows(AssertionError.class,
+                () -> executor.execute(new LockContext("order"), callback));
+
+        assertSame(primary, thrown);
+        assertArrayEquals(new Throwable[]{lock.failure}, thrown.getSuppressed());
+        assertFalse(lock.isLocked());
+    }
+
+    @Test
+    void shouldKeepNullResultFailureWhenUnlockAlsoFails() {
+        FailingUnlock lock = new FailingUnlock();
+        DefaultLockExecutor executor = new DefaultLockExecutor(names -> lock);
+
+        FrameworkException thrown = assertThrows(FrameworkException.class,
+                () -> executor.execute(new LockContext("order"), () -> null));
+
+        assertEquals("100002", thrown.getErrorCode());
+        assertArrayEquals(new Throwable[]{lock.failure}, thrown.getSuppressed());
+        assertFalse(lock.isLocked());
+    }
+
+    @Test
+    void shouldPropagateUnlockFailureAfterSuccessfulCallback() {
+        FailingUnlock lock = new FailingUnlock();
+        DefaultLockExecutor executor = new DefaultLockExecutor(names -> lock);
+        AtomicBoolean executed = new AtomicBoolean();
+
+        IllegalMonitorStateException thrown = assertThrows(IllegalMonitorStateException.class,
+                () -> executor.execute(new LockContext("order"), () -> executed.set(true)));
+
+        assertSame(lock.failure, thrown);
+        assertTrue(executed.get());
+        assertFalse(lock.isLocked());
+    }
+
+    @Test
+    void shouldRejectSelfSuppressionWhenCallbackAndUnlockThrowTheSameInstance() {
+        FailingUnlock lock = new FailingUnlock();
+        DefaultLockExecutor executor = new DefaultLockExecutor(names -> lock);
+        Callable<String> callback = () -> { throw lock.failure; };
+        IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
+                () -> executor.execute(new LockContext("order"), callback));
+        assertSame(lock.failure, thrown.getCause());
+        assertFalse(lock.isLocked());
+    }
+
+    private static final class FailingUnlock extends ReentrantLock {
+        private final IllegalMonitorStateException failure = new IllegalMonitorStateException("lease expired");
+
+        @Override
+        public void unlock() {
+            super.unlock();
+            throw failure;
+        }
+    }
 
     @Test
     void shouldInheritParameterConstraintsForDirectAndDefaultMethods() throws Exception {
