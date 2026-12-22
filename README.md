@@ -4,7 +4,7 @@
 
 ## 当前交付
 
-[0.5.0-SNAPSHOT](pom.xml) 面向 JDK 17。使用方导入 [framework-dependencies](framework-dependencies/pom.xml) 管理三方和框架版本，或单独导入 [framework-bom](framework-bom/pom.xml) 管理框架版本，再显式声明所需模块。
+[0.6.0-SNAPSHOT](pom.xml) 面向 JDK 17。使用方导入 [framework-dependencies](framework-dependencies/pom.xml) 管理三方和框架版本，或单独导入 [framework-bom](framework-bom/pom.xml) 管理框架版本，再显式声明所需模块。
 
 | 状态 | 能力与验证范围 |
 | --- | --- |
