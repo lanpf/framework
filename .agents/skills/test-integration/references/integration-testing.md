@@ -3,7 +3,7 @@
 ## Contents
 
 - [Phase and boundaries](#phase-and-boundaries)
-- [Structure, documentation, and observation](#structure,-documentation,-and-observation)
+- [Structure, documentation, and observation](#structure-documentation-and-observation)
 - [Real adapters and cross-module contracts](#real-adapters-and-cross-module-contracts)
 
 ## Phase and boundaries
@@ -32,5 +32,6 @@
 
 ## Real adapters and cross-module contracts
 
+- **TEST-AUDIT-ATOMICITY-001** **[REQUIRED][TOPIC]** — Applications using mandatory auditing must exercise the real entry point for success, audit preparation failure, audit write failure and business failure. Independently check final persisted business and audit state after completion for atomicity and the failed-attempt retention contract. Mock counts or propagated exceptions alone are insufficient.
 - **TEST-INTEGRATION-BOUNDARY-001** **[REQUIRED][TOPIC]** — When correctness depends on wiring, proxy interception, transactions or middleware, exercise the actual affected entry point and implementation. Assert visible results and side effects. Direct target calls or mocks of the adapter under test cannot prove boundary behavior.
 - **TEST-INTEGRATION-PARITY-001** **[DEFAULT][TOPIC]** — For multiple adapters of one contract, reuse inputs and expectations across affected adapters. Verify protocol-specific behavior separately.

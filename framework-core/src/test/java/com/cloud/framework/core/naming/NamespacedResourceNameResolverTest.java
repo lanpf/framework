@@ -29,6 +29,13 @@ class NamespacedResourceNameResolverTest {
     }
 
     @Test
+    void shouldRejectMissingCarrierAtConstructionEvenWhenResolverIgnoresIt() {
+        assertThatThrownBy(() -> new NamespacedResourceNameResolver(ignored -> "shared", null))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001");
+    }
+
+    @Test
     void shouldRejectMissingNamespaceResolverAtConstruction() {
         assertThatThrownBy(() -> new NamespacedResourceNameResolver(null, () -> "order-service"))
                 .isInstanceOf(FrameworkException.class)

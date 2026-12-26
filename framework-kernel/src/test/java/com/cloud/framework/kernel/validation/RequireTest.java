@@ -297,7 +297,7 @@ class RequireTest {
                 (Function<String, String>) null
         ))
                 .isInstanceOf(FrameworkException.class)
-                .hasMessage("keyMapper must not be null");
+                .hasMessage("key mapper must not be null");
         assertThatThrownBy(() -> Require.state(true, (Supplier<FrameworkException>) null))
                 .isInstanceOf(FrameworkException.class)
                 .hasFieldOrPropertyWithValue("errorCode", FrameworkError.ILLEGAL_ARGUMENT.errorCode())

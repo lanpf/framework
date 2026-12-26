@@ -7,34 +7,49 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class AuditRecordTest {
+
+    @Audit(resourceType = "order")
+    void query() {}
+
+    @Audit(resourceType = "order", policy = AuditPolicy.REQUIRED)
+    void publish() {}
+
+    @Test
+    void shouldExposePolicyAtRuntime() throws NoSuchMethodException {
+        assertEquals(AuditPolicy.BEST_EFFORT, getClass().getDeclaredMethod("query").getAnnotation(Audit.class).policy());
+        assertEquals(AuditPolicy.REQUIRED, getClass().getDeclaredMethod("publish").getAnnotation(Audit.class).policy());
+    }
 
     @Test
     void shouldDelegateCompactAccessorsToExistingGetters() {
         AuditRecord record = new Entry(AuditRecord.Outcome.SUCCESS, null);
 
+        assertEquals(AuditPolicy.REQUIRED, record.policy());
         assertEquals(record.getPrincipal(), record.principal());
         assertEquals(record.getTimestamp(), record.timestamp());
         assertEquals(record.getResourceType(), record.resourceType());
         assertEquals(record.getAction(), record.action());
         assertEquals(record.getOutcome(), record.outcome());
-        assertSame(record.getPayload(), record.payload());
+        assertEquals(record.getCorrelationId(), record.correlationId());
+        assertEquals(record.getInput(), record.input());
+        assertEquals(record.getOutput(), record.output());
     }
 
     @Test
-    void shouldExposeBothTerminalOutcomesAndStablePayloadKeysToTypedRecorders() {
+    void shouldExposeBothTerminalOutcomesAndFrozenSnapshotsToTypedRecorders() {
         List<Entry> records = new ArrayList<>();
         AuditRecorder<Entry> recorder = records::add;
         recorder.record(new Entry(AuditRecord.Outcome.SUCCESS, null));
         recorder.record(new Entry(AuditRecord.Outcome.FAILURE, "op-1"));
 
         assertEquals(List.of("SUCCESS", "FAILURE"), records.stream().map(r -> r.outcome().name()).toList());
-        assertEquals(Map.of("input", Map.of(), "output", Map.of()), records.get(0).payload());
-        assertEquals(Map.of("input", Map.of(), "output", Map.of(), "correlationId", "op-1"),
-                records.get(1).payload());
+        assertEquals("{}", records.get(0).input());
+        assertEquals("{}", records.get(1).output());
+        assertEquals(null, records.get(0).correlationId());
+        assertEquals("op-1", records.get(1).correlationId());
     }
 
     @Test
@@ -49,15 +64,10 @@ class AuditRecordTest {
         assertEquals(AuditRecord.Outcome.SUCCESS, entry.outcome());
     }
 
-    private static final class Entry implements AuditRecord {
-        private final Outcome outcome;
-        private final Map<String, Object> payload;
-
-        private Entry(Outcome outcome, String correlationId) {
-            this.outcome = outcome;
-            this.payload = correlationId == null
-                    ? Map.of(INPUT, Map.of(), OUTPUT, Map.of())
-                    : Map.of(INPUT, Map.of(), OUTPUT, Map.of(), CORRELATION_ID, correlationId);
+    private record Entry(Outcome getOutcome, String getCorrelationId) implements AuditRecord {
+        @Override
+        public AuditPolicy getPolicy() {
+            return AuditPolicy.REQUIRED;
         }
 
         @Override
@@ -81,13 +91,13 @@ class AuditRecordTest {
         }
 
         @Override
-        public Outcome getOutcome() {
-            return outcome;
+        public String getInput() {
+            return "{}";
         }
 
         @Override
-        public Map<String, Object> getPayload() {
-            return payload;
+        public String getOutput() {
+            return "{}";
         }
     }
 }

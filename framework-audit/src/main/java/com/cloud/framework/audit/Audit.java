@@ -7,12 +7,12 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 声明方法审计。每次调用结束时生成一条 {@link AuditRecord}。
+ * 声明方法审计。正常完成审计时生成一条 {@link AuditRecord}。尽力审计准备失败时跳过记录，强制审计准备失败时阻止调用。
  *
  * <p>Starter 在启动时解析声明。引用具名入参时使用 {@code #参数名}，
  * Java 编译时需通过 {@code -parameters} 保留参数名。
  *
- * <p>按需声明允许审计的字段，避免完整请求、响应及敏感明文。提取与脱敏由适配器负责。
+ * <p>按需声明允许审计的字段，避免完整请求、响应及敏感明文。声明字段须可序列化，适配器在调用前将入参、结束时将所选出参或允许的错误字段分别冻结为 JSON 对象文本，适配器不提供脱敏。
  *
  * <p>只有正常返回时才求值 {@link #returnFailureWhen()} 并选择对应的出参字段。
  * 方法抛出异常时直接记为 {@link AuditRecord.Outcome#FAILURE}，
@@ -22,6 +22,12 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.METHOD, ElementType.ANNOTATION_TYPE})
 public @interface Audit {
+
+    /**
+     * 强制审计只保证故障传播。应用必须在执行前确认业务变更和审计记录可以原子生效。
+     * @return 审计策略，默认为尽力审计
+     */
+    AuditPolicy policy() default AuditPolicy.BEST_EFFORT;
 
     /**
      * 审计关注的主要资源类型，必填。固定值可写 {@code gateway-config}，
@@ -42,7 +48,8 @@ public @interface Audit {
 
     /**
      * 可选的外部关联标识，使用普通 SpEL，例如 {@code #cmd.correlationId}。
-     * 留空表示不关联，载荷中省略 {@code correlationId}。
+     * 求值结果应为字符串或标量（数字、字符、布尔、{@code UUID}、枚举），标量转为字符串；
+     * 留空、求值为 {@code null} 或空白字符串时记录的 {@link AuditRecord#correlationId()} 为 {@code null}。
      *
      * @return 关联标识的取值表达式，默认留空
      */

@@ -47,11 +47,13 @@
 
 - 提供方法审计的声明、记录和写入契约，具体的注解解析、调用拦截和存储由适配器负责。
 - `@Audit` 声明资源类型、操作、可选的关联标识和需要记录的字段。方法正常返回时，`returnFailureWhen` 决定使用 `onReturnSuccess` 还是 `onReturnFailure` 提取出参。方法抛出异常时直接记为失败，跳过返回值规则。
-- `AuditRecord` 记录一次调用的操作者、时间、资源类型、操作和最终结果（`SUCCESS` 或 `FAILURE`）。只读载荷 `payload` 包含调用前保存的 `input`、调用结束时提取的 `output` 和可选的 `correlationId`。入参和出参允许为空映射。三个键由 `AuditRecord.INPUT`、`OUTPUT` 和 `CORRELATION_ID` 定义。没有关联标识时省略该键。
-- 使用方只声明审计所需字段。适配器负责从可信来源取得操作者，按统一策略保护敏感值，避免记录完整请求、响应或内部异常诊断。构造方须在各自的提取时点冻结嵌套容器和可变值，业务对象后续变更不得影响记录。
+- `@Audit.policy` 默认 `AuditPolicy.BEST_EFFORT`，普通审计故障允许可观测降级。选择 `REQUIRED` 时，准备失败阻止执行，执行后的审计失败须传递至应用的一致性边界。两种策略均不能替代认证与授权。
+- 应用负责隔离尽力审计写入故障。强制审计要求业务变更和审计记录原子生效，应用须在执行前确认保障条件，不满足时拒绝操作，并通过真实入口验证最终持久化结果。注解和写入确认本身无法提供原子性。
+- `AuditRecord` 的实现须通过 `getPolicy()` 提供本次声明的非空策略，写入器可用 `policy()` 选择保障方式。`AuditRecord` 记录一次调用的操作者、时间、资源类型、操作和最终结果（`SUCCESS` 或 `FAILURE`）。可选的 `correlationId` 缺省为 null。`input` 与 `output` 是非空 JSON 对象文本，无选取字段时为 `{}`，显式选择的 null 值保留。
+- 使用方只声明审计所需字段，并保证写入的值适合审计留存；适配器不做脱敏。适配器负责从可信来源取得操作者，避免记录完整请求、响应或内部异常诊断。构造方须在各自的提取时点将选取字段序列化为独立快照，后续修改不得改变记录。
 - `AuditRecorder<R extends AuditRecord>` 通过受控通道逐条写入，不采样或静默丢弃。正常返回表示写入已按实现约定得到确认，失败时抛出异常。写入失败与被审计操作的终态分别处理。
 
-[模块目录](../framework-audit/) · 扩展实现 [`framework-starter-audit-actuator`](../../framework-starter/docs/SCOPE.md#framework-starter-audit-actuator) · [审计技术设计](../../framework-starter/docs/TECH.md#actuator-方法审计)
+[模块目录](../framework-audit/) · 方法拦截 [`framework-starter-audit`](../../framework-starter/docs/SCOPE.md#framework-starter-audit) · 写入实现 [`framework-starter-audit-actuator`](../../framework-starter/docs/SCOPE.md#framework-starter-audit-actuator) · [审计技术设计](../../framework-starter/docs/TECH.md#actuator-方法审计)
 
 ### `framework-core`
 
@@ -65,7 +67,7 @@
 - `Result.failure(BaseException)` 和 `PageResult.failure(BaseException)` 使用异常捕获的错误码和对外消息。直接传入字符串时，由调用方保证消息适合公开。
 - `RequestError` 定义请求校验失败、请求体格式错误和请求被拒绝的共享错误码，复用 `framework-kernel` 的错误码契约。
 - `NullSafe` 适用于 `null` 与空容器等价的场景。`visit()` 跳过 `null` 容器，`copyTo*()` 返回不可修改的浅复制，并将 `null` 容器归一为空。`copyToOrderedSet()` 和 `copyToOrderedMap()` 保留输入的迭代顺序。遍历和复制均拒绝 `null` 元素、键和值。
-- 命名空间与资源命名：`Namespaced` 声明命名空间载体，`NamespaceResolver` 解析命名空间前缀，`ResourceNameResolver` 把业务键段解析为最终资源名（分隔符 `:`，跳过空白键段）；`DefaultResourceNameResolver` 只拼接键段，`NamespacedResourceNameResolver` 在键段前注入命名空间。
+- 命名空间与资源命名：`Namespaced` 声明命名空间载体，载体必须非空，其命名空间值允许为空，`NamespaceResolver` 解析命名空间前缀，`ResourceNameResolver` 把业务键段解析为最终资源名（分隔符 `:`，跳过空白键段）；`DefaultResourceNameResolver` 只拼接键段，`NamespacedResourceNameResolver` 在键段前注入命名空间。
 - 其它基础能力：`RestClientProperties` 提供连接/读取超时的配置默认值与约束；`MapStructConfig` 提供组件模型为 Spring、未映射目标字段按 ERROR 校验的公共 Mapper 配置。
 
 [模块目录](../framework-core/) · 扩展实现 [`framework-starter-autoconfigure`](../../framework-starter/docs/SCOPE.md#framework-starter-autoconfigure)、[`framework-starter-webmvc`](../../framework-starter/docs/SCOPE.md#framework-starter-webmvc)、[`framework-starter-webflux`](../../framework-starter/docs/SCOPE.md#framework-starter-webflux)

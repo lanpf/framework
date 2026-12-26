@@ -36,13 +36,13 @@
 </dependency>
 ```
 
-[消费样例](../framework-integration-tests/src/it/consumers/)使用 Hibernate Validator 的 `ParameterMessageInterpolator`，无需 EL。若使用默认插值器，由消费方或容器提供兼容的 Jakarta EL 实现。
+[消费样例](../framework-tests/src/it/consumers/)使用 Hibernate Validator 的 `ParameterMessageInterpolator`，无需 EL。若使用默认插值器，由消费方或容器提供兼容的 Jakarta EL 实现。
 
 ### 独立消费验证
 
-[framework-integration-tests](../framework-integration-tests/README.md) 只参与验证，不安装或部署，也不纳入对外 BOM。Invoker 将当前构建的父 POM、两个版本入口及能力制品暂存到模块的 `target/it-repo`，在 `target/it` 下分别构建两组[消费样例](../framework-integration-tests/src/it/consumers/)。样例使用独立父 POM，每次只导入一个版本入口。
+[framework-tests](../framework-tests/README.md) 不在根 POM 模块列表中，只参与独立消费验证，不安装或部署，也不纳入对外 BOM。Invoker 将当前构建的父 POM、两个版本入口及能力制品暂存到模块的 `target/it-repo`，在 `target/it` 下分别构建两组[消费样例](../framework-tests/src/it/consumers/)。样例使用独立父 POM，每次只导入一个版本入口。
 
-Failsafe 运行 [ConsumerIT](../framework-integration-tests/src/test/java/com/cloud/framework/it/ConsumerIT.java)。每个样例在独立类加载器中只加载 JDK、样例自身及 Maven 解析出的运行时依赖。基础样例须从本次构建取得目标 JAR 和必要的 kernel，不能通过测试类路径获得额外实现。增加对外模块时，同步维护样例、根模块清单和 BOM。
+Failsafe 运行 [ConsumerIT](../framework-tests/src/test/java/com/cloud/framework/it/ConsumerIT.java)。每个样例在独立类加载器中只加载 JDK、样例自身及 Maven 解析出的运行时依赖。基础样例须从本次构建取得目标 JAR 和必要的 kernel，不能通过测试类路径获得额外实现。增加对外模块时，同步维护样例、根模块清单和 BOM。
 
 ## kernel 与 core 能力包
 
@@ -69,7 +69,9 @@ Failsafe 运行 [ConsumerIT](../framework-integration-tests/src/test/java/com/cl
 
 ## 审计快照与确认
 
-声明解析与调用拦截由适配器实现。正常返回只选取成功或失败分支之一，抛出异常时跳过返回表达式，使用允许公开的错误码和消息。记录构造方在调用前冻结入参，结束时冻结出参。只读外层映射无法隔离嵌套的可变对象，需复制对应内容或转换为不可变值。写入器遵守[审计契约](SCOPE.md#framework-audit)，具体存储确认及故障处理由适配器定义。
+`AuditPolicy` 只定义失败处理。尽力审计保留业务结果。强制审计在方法正常返回但审计失败时传播异常，方法已抛异常时保留原异常并附加审计故障。写入器按记录的策略选择故障隔离或共同提交。强制审计故障由[核心适配器](../../framework-starter/docs/TECH.md#审计故障处理与限频)以技术错误码 `100540` 报告。业务异常禁用抑制时无法附加故障，应用不得仅凭附加异常为空决定提交。应用负责确保失败路径不会单独提交业务变更，包括外层捕获异常的场景。事务、存储原子操作等保障机制由应用按副作用选择。需要独立留存失败尝试时另行提供可靠通道。
+
+声明解析与调用拦截由适配器实现。正常返回只选取成功或失败分支之一，抛出异常时跳过返回表达式，使用允许公开的错误码和消息。记录构造方在调用前冻结入参，结束时冻结出参。两份快照均为独立的 JSON 对象字符串，成功和失败共享调用前快照。由适配器序列化，写入端按需解析。写入器遵守[审计契约](SCOPE.md#framework-audit)，具体存储确认及故障处理由适配器定义。
 
 ## 技术校验
 
@@ -94,11 +96,12 @@ Failsafe 运行 [ConsumerIT](../framework-integration-tests/src/test/java/com/cl
 ## 公开 Java 契约
 
 - 公共契约以 JavaBean 风格 `getX()` 为规范访问器，同时提供紧凑风格 `x()` 委托；record 数据载体以紧凑访问器为规范并补充 `getX()` 委托。两类访问器语义一致、成对维护，不承载不同含义。
-- `PageQuery` 和 `LockContext` 的 Bean 访问器委托给 record 组件访问器。`AuditRecord` 的紧凑访问器以默认方法委托给原有 getter，既有实现无需增加状态。
+- `PageQuery` 和 `LockContext` 的 Bean 访问器委托给 record 组件访问器。`AuditRecord` 的紧凑访问器委托给对应 getter。实现方须提供 `getPolicy()`、`getCorrelationId()`、`getInput()` 和 `getOutput()`，已移除旧的 `getPayload()`。自定义实现须同步更新并重新编译。
 - `EntityId.validate()` 在基类构造期间执行。子类只能依赖已规范化的标识值，追加规则时先调用 `super.validate()`，避免跳过上层校验。
 - 常量容器和纯静态工具类使用显式 final class 与 private 构造器，不用 Lombok 隐藏这一类简单结构。
 - HTTP 请求头由 `RequestHeader` 枚举声明规范 headerName；消息头单独维护线上键，二者不因形式统一而改名。枚举方法值不能用作 Java 注解的字符串编译期常量。
 - Header 名称比较键使用 Locale.ROOT 转小写，避免默认区域设置改变匹配结果。
+- `NamespacedResourceNameResolver` 在构造时通过 `Require.notNull` 校验解析器和载体，缺失时抛出错误码为 `100001` 的框架异常。命名空间值为空时由解析器决定回退策略。
 - 资源名解析支持注入命名空间与不注入命名空间两种策略，framework 内部不引入业务场景 KeyResolver 层级。
 - `Result<T>` 的 payload 为透明引用，框架不按运行时类型复制或转换，不声称其整体不可变；`PageResult`、`PagedList` 明确拥有列表容器，各自在构造边界完成不可修改浅复制。
 - 请求绑定与 Header 回填需要分步赋值，请求载体保持可变 JavaBean；具备完整状态的分页条件使用 record。此处只记录选型原因，通用类型选择政策由共享规范维护。

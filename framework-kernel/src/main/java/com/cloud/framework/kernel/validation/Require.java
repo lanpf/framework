@@ -59,7 +59,7 @@ public final class Require {
     }
 
     public static String notBlank(String value) {
-        return notBlank(value, "The string must not be null or blank");
+        return notBlank(value, "The value must be a non-blank string");
     }
 
     public static String notBlank(String value, String errorMessage) {
@@ -71,7 +71,7 @@ public final class Require {
     }
 
     public static <T extends Number> T positive(T value) {
-        return positive(value, "The value must not be null and must be positive");
+        return positive(value, "The value must be a positive number");
     }
 
     public static <T extends Number> T positive(T value, String errorMessage) {
@@ -88,101 +88,101 @@ public final class Require {
         }, error);
     }
 
-    public static <T extends Collection<?>> T notEmpty(T values) {
-        return notEmpty(values, "The collection must not be null or empty");
+    public static <T extends Collection<?>> T notEmpty(T value) {
+        return notEmpty(value, "The value must be a non-empty collection");
     }
 
-    public static <T extends Collection<?>> T notEmpty(T values, String errorMessage) {
-        return notEmpty(values, () -> FrameworkException.illegalArgument(errorMessage));
+    public static <T extends Collection<?>> T notEmpty(T value, String errorMessage) {
+        return notEmpty(value, () -> FrameworkException.illegalArgument(errorMessage));
     }
 
-    public static <T extends Collection<?>> T notEmpty(T values, Supplier<? extends BaseException> error) {
-        return satisfies(values, candidate -> !candidate.isEmpty(), error);
+    public static <T extends Collection<?>> T notEmpty(T value, Supplier<? extends BaseException> error) {
+        return satisfies(value, candidate -> !candidate.isEmpty(), error);
     }
 
-    public static <T extends Map<?, ?>> T notEmpty(T values) {
-        return notEmpty(values, "The map must not be null or empty");
+    public static <T extends Map<?, ?>> T notEmpty(T value) {
+        return notEmpty(value, "The value must be a non-empty map");
     }
 
-    public static <T extends Map<?, ?>> T notEmpty(T values, String errorMessage) {
-        return notEmpty(values, () -> FrameworkException.illegalArgument(errorMessage));
+    public static <T extends Map<?, ?>> T notEmpty(T value, String errorMessage) {
+        return notEmpty(value, () -> FrameworkException.illegalArgument(errorMessage));
     }
 
-    public static <T extends Map<?, ?>> T notEmpty(T values, Supplier<? extends BaseException> error) {
-        return satisfies(values, candidate -> !candidate.isEmpty(), error);
+    public static <T extends Map<?, ?>> T notEmpty(T value, Supplier<? extends BaseException> error) {
+        return satisfies(value, candidate -> !candidate.isEmpty(), error);
     }
 
-    public static <T extends Collection<?>> T noNulls(T values) {
-        return noNulls(values, "The collection must not be null and must not contain null elements");
+    public static <T extends Collection<?>> T noNulls(T value) {
+        return noNulls(value, "The value must be a collection that does not contain null elements");
     }
 
-    public static <T extends Collection<?>> T noNulls(T values, String errorMessage) {
-        return noNulls(values, () -> FrameworkException.illegalArgument(errorMessage));
+    public static <T extends Collection<?>> T noNulls(T value, String errorMessage) {
+        return noNulls(value, () -> FrameworkException.illegalArgument(errorMessage));
     }
 
-    public static <T extends Collection<?>> T noNulls(T values, Supplier<? extends BaseException> error) {
-        notNull(values, error).forEach(value -> notNull(value, error));
-        return values;
+    public static <T extends Collection<?>> T noNulls(T value, Supplier<? extends BaseException> error) {
+        notNull(value, error).forEach(v -> notNull(v, error));
+        return value;
     }
 
-    public static <T extends Map<?, ?>> T noNulls(T values) {
-        return noNulls(values, "The map must not be null and must not contain null keys or values");
+    public static <T extends Map<?, ?>> T noNulls(T value) {
+        return noNulls(value, "The value must be a map that does not contain null keys or values");
     }
 
-    public static <T extends Map<?, ?>> T noNulls(T values, String errorMessage) {
-        return noNulls(values, () -> FrameworkException.illegalArgument(errorMessage));
+    public static <T extends Map<?, ?>> T noNulls(T value, String errorMessage) {
+        return noNulls(value, () -> FrameworkException.illegalArgument(errorMessage));
     }
 
-    public static <T extends Map<?, ?>> T noNulls(T values, Supplier<? extends BaseException> error) {
-        notNull(values, error).forEach((key, value) -> {
-            notNull(key, error);
-            notNull(value, error);
+    public static <T extends Map<?, ?>> T noNulls(T value, Supplier<? extends BaseException> error) {
+        notNull(value, error).forEach((k, v) -> {
+            notNull(k, error);
+            notNull(v, error);
         });
-        return values;
+        return value;
     }
 
-    public static <T> Set<T> noDuplicates(Collection<T> values) {
-        return noDuplicates(values, "The collection must not be null and must not contain null or duplicate elements");
+    public static <T> Set<T> noDuplicates(Collection<T> value) {
+        return noDuplicates(value, "The value must be a collection that does not contain null or duplicate elements");
     }
 
-    public static <T> Set<T> noDuplicates(Collection<T> values, String errorMessage) {
-        return noDuplicates(values, () -> FrameworkException.illegalArgument(errorMessage));
+    public static <T> Set<T> noDuplicates(Collection<T> value, String errorMessage) {
+        return noDuplicates(value, () -> FrameworkException.illegalArgument(errorMessage));
     }
 
-    public static <T> Set<T> noDuplicates(Collection<T> values, Supplier<? extends BaseException> error) {
+    public static <T> Set<T> noDuplicates(Collection<T> value, Supplier<? extends BaseException> error) {
         Set<T> indexed = new LinkedHashSet<>();
-        noNulls(values, error).forEach(value -> {
-            if (!indexed.add(value)) {
+        noNulls(value, error).forEach(v -> {
+            if (!indexed.add(v)) {
                 throw suppliedException(error);
             }
         });
         return indexed;
     }
 
-    public static <K, V> Map<K, V> noDuplicates(Collection<V> values, Function<V, K> keyMapper) {
-        return noDuplicates(values, keyMapper,
-                "The collection must not be null or contain null elements, "
-                        + "and keyMapper must not return null or duplicate keys");
+    public static <K, V> Map<K, V> noDuplicates(Collection<V> value, Function<V, K> keyMapper) {
+        return noDuplicates(value, keyMapper,
+                "The value must be a collection that does not contain null or duplicate elements, "
+                        + "and key mapper must not return null or duplicate keys");
     }
 
     public static <K, V> Map<K, V> noDuplicates(
-            Collection<V> values,
+            Collection<V> value,
             Function<V, K> keyMapper,
             String errorMessage
     ) {
-        return noDuplicates(values, keyMapper, () -> FrameworkException.illegalArgument(errorMessage));
+        return noDuplicates(value, keyMapper, () -> FrameworkException.illegalArgument(errorMessage));
     }
 
     public static <K, V> Map<K, V> noDuplicates(
-            Collection<V> values,
+            Collection<V> value,
             Function<V, K> keyMapper,
             Supplier<? extends BaseException> error
     ) {
-        notNull(keyMapper, "keyMapper must not be null");
+        notNull(keyMapper, "key mapper must not be null");
         Map<K, V> indexed = new LinkedHashMap<>();
-        noNulls(values, error).forEach(value -> {
-            K key = notNull(keyMapper.apply(value), error);
-            if (indexed.putIfAbsent(key, value) != null) {
+        noNulls(value, error).forEach(v -> {
+            K key = notNull(keyMapper.apply(v), error);
+            if (indexed.putIfAbsent(key, v) != null) {
                 throw suppliedException(error);
             }
         });

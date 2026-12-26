@@ -10,7 +10,7 @@ public class NamespacedResourceNameResolver implements ResourceNameResolver {
 
     public NamespacedResourceNameResolver(NamespaceResolver namespaceResolver, Namespaced namespaced) {
         this.namespaceResolver = Require.notNull(namespaceResolver, "namespaceResolver must not be null");
-        this.namespaced = namespaced;
+        this.namespaced = Require.notNull(namespaced, "namespaced must not be null");
     }
 
     @Override

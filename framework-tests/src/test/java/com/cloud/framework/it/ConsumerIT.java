@@ -32,7 +32,7 @@ class ConsumerIT {
     @TestFactory
     List<DynamicTest> shouldRunEachConsumerWithOnlyItsRuntimeDependencies() throws Exception {
         Set<String> modules = values(Path.of("../pom.xml"), "/project/modules/module");
-        modules.removeAll(Set.of("framework-integration-tests", "framework-bom", "framework-dependencies"));
+        modules.removeAll(Set.of("framework-bom", "framework-dependencies"));
         assertEquals(modules, values(Path.of("../framework-bom/pom.xml"),
                 "/project/dependencyManagement/dependencies/dependency/artifactId"));
 

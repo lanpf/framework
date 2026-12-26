@@ -1,6 +1,6 @@
 # 独立消费验证
 
-使用 JDK 17 和 Maven 3.9，在工程根目录执行 `mvn clean verify`。仅验证消费链时可用 `mvn -pl framework-integration-tests -am verify`。无需预先安装 framework。
+使用 JDK 17 和 Maven 3.9。本模块不在根 POM 模块列表中，不随根工程 `mvn verify` 运行；先执行 `mvn install` 安装各模块，再在工程根目录执行 `mvn -f framework-tests/pom.xml verify`。
 
 | 入口 | 覆盖范围 |
 | --- | --- |

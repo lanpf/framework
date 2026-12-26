@@ -1,19 +1,16 @@
 package com.cloud.framework.audit;
 
 import java.time.Instant;
-import java.util.Map;
 
 /** 一次审计调用结束时形成的记录。 */
 public interface AuditRecord {
 
-    /** 调用前冻结的入参映射，未选取字段时为空映射。 */
-    String INPUT = "input";
+    /** @return 本次调用声明的非空审计策略，供写入器选择保障方式 */
+    AuditPolicy getPolicy();
 
-    /** 调用结束后冻结的出参映射，未选取字段时为空映射。 */
-    String OUTPUT = "output";
-
-    /** 外部关联标识，未提供时省略此键。 */
-    String CORRELATION_ID = "correlationId";
+    default AuditPolicy policy() {
+        return getPolicy();
+    }
 
     /** @return 执行操作的主体标识 */
     String getPrincipal();
@@ -50,17 +47,25 @@ public interface AuditRecord {
         return getOutcome();
     }
 
-    /**
-     * 载荷始终包含 {@link #INPUT} 和 {@link #OUTPUT}，可选的 {@link #CORRELATION_ID} 与两者同级。
-     * 构造方须在各自的提取时点隔离可变值，包括嵌套容器，不能只包装最外层映射。
-     * 只记录允许审计的字段，敏感值在进入快照前按统一策略处理。
-     *
-     * @return 与业务对象后续变更隔离的只读载荷快照
-     */
-    Map<String, Object> getPayload();
+    /** @return 外部关联标识，未提供时为 null */
+    String getCorrelationId();
 
-    default Map<String, Object> payload() {
-        return getPayload();
+    default String correlationId() {
+        return getCorrelationId();
+    }
+
+    /** @return 调用前冻结的入参 JSON 对象文本，无字段时为 {@code {}}，保留已声明的 null 值 */
+    String getInput();
+
+    default String input() {
+        return getInput();
+    }
+
+    /** @return 调用结束时冻结的出参 JSON 对象文本，无字段时为 {@code {}}，保留已声明的 null 值 */
+    String getOutput();
+
+    default String output() {
+        return getOutput();
     }
 
     /** 被审计操作的最终结果。 */

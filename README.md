@@ -33,7 +33,7 @@
 使用 JDK 17 和 Maven 3.9，在工程根目录运行。工程只交付类库，无独立启动入口。
 
 - `mvn test` 运行各能力模块的单元和契约测试，报告位于各模块的 `target/surefire-reports/`。
-- `mvn verify` 运行模块测试与[独立消费验证](framework-integration-tests/README.md)，无需预先执行 `install`。验证范围不含真实中间件或下游工程迁移。
+- `mvn verify` 运行模块测试，无需预先执行 `install`。独立消费验证位于 [`framework-tests`](framework-tests/README.md)，不在根 POM 模块列表中，需先 `mvn install` 再执行 `mvn -f framework-tests/pom.xml verify`。验证范围不含真实中间件或下游工程迁移。
 - `mvn clean verify` 从干净的构建目录回归全部模块。使用 `mvn dependency:tree` 核对依赖版本和作用域。
 - `mvn install` 将构件安装到本地 Maven 仓库，供其他工程联调。
 
