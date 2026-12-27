@@ -44,6 +44,88 @@
 
 Failsafe 运行 [ConsumerIT](../framework-tests/src/test/java/com/cloud/framework/it/ConsumerIT.java)。每个样例在独立类加载器中只加载 JDK、样例自身及 Maven 解析出的运行时依赖。基础样例须从本次构建取得目标 JAR 和必要的 kernel，不能通过测试类路径获得额外实现。增加对外模块时，同步维护样例、根模块清单和 BOM。
 
+## 本地限频
+
+只需声明 `com.cloud:framework-ratelimiter`，生产依赖只有 `framework-kernel`。复用同一个限频器实例，避免每次调用都重建额度。例如对每个诊断键每分钟最多放行一次，可使用以下字段。
+
+```java
+private final RateLimiter<String> limiter =
+        new IntervalRateLimiter<>(Duration.ofMinutes(1), 64);
+```
+
+### 并发放行与容量回收
+
+本地实现使用单调时间 `System.nanoTime()`，测试通过包内构造器注入时间。无后台线程。键的哈希和相等判断必须快速、无阻塞且不重入。各实现的拒绝语义见[公开契约](SCOPE.md#framework-ratelimiter)。
+
+[`IntervalRateLimiter`](../framework-ratelimiter/src/main/java/com/cloud/framework/ratelimiter/local/IntervalRateLimiter.java) 在最多 64 个键时使用按成功时间排列的不可变数组。所有键间隔相同，过期项必定位于数组前缀。满额且最老项未到期时可立即拒绝。其他情况下检查有效项是否包含当前键，拒绝前复核快照身份。放行时只复制有效后缀并追加当前键，通过 CAS 同时发布过期清理和放行结果。竞争失败后重新读时间和快照，重试中不输出日志。每次尝试最多检查 64 项，成功写入以及 CAS 失败的候选快照都会产生分配。该路径不获取桶锁，不保证单个线程的重试次数或延迟上限。
+
+其他场景使用[按键原子更新](../framework-ratelimiter/src/main/java/com/cloud/framework/ratelimiter/local/AbstractLocalRateLimiter.java)。快速拒绝只读取不可变摘要并复核版本身份。成功路径在 `ConcurrentHashMap.compute` 内重新判断，哈希冲突时可能存在桶级竞争。新键通过 `Semaphore.tryAcquire()` 预留槽位，初始化失败时归还。满额后由一个线程在按键更新之外尝试回收，其余申请不等待清理。只有按版本条件删除成功才归还槽位，避免误删并发续期状态或重复归还。
+
+- 最多 64 个键时，找到一个可回收状态就停止。全部槽位占用且均未到期时缓存下一次可能恢复的时间。该路径避免每次成功都维护排序索引。
+- 超过 64 个键时，`ConcurrentSkipListMap` 按恢复全部额度的时间排序，以序号区分同一时刻的不同键。时间相对实例起点计算，以无符号顺序比较，支持跨越纳秒计时符号边界。每个键稳定时只有一个索引项，恢复时间变化时登记新项再移除旧项。回收只检查最早候选，核对索引、状态版本和实际额度后才删除。观察到尚未发布或正被替换的版本时保留状态。索引占 O(maxKeys) 空间，变更的期望成本为 O(log maxKeys)。零散过期不再扫描全表，集中续期会增加写入成本和临时分配。
+
+最小间隔、固定窗口和令牌桶每键占常量空间。
+
+### 令牌桶精度与回收
+
+[`TokenBucketRateLimiter`](../framework-ratelimiter/src/main/java/com/cloud/framework/ratelimiter/local/TokenBucketRateLimiter.java) 用最大公约数约分 `refillTokens / refillPeriodNanos`。约分后分子是每纳秒增加的单位数，分母是每枚令牌的成本。每键只保存完整令牌数、低于一枚成本的整数余量和上次成功时间。空桶只需比较补足一枚所需的时间。拒绝不改状态，放行时先补充再扣一枚，到达容量时丢弃超额部分及余量。
+
+乘加前检查 `long` 上界。增量超界且缺口可用 `long` 表示时可直接判定满桶。无法安全计算的乘加或缺口使用 JDK `BigInteger` 临时计算，先比较容量再转换商和余数。普通配置使用 `long`，极端配置会增加临时对象分配。正数向上取整用 `(缺口 - 1) / 每纳秒增加量 + 1`，避免加法溢出。
+
+只有恢复全部额度后才能回收。小容量先扣除已过时间，再将下次检查的等待时间限制在 `Long.MAX_VALUE` 纳秒以内。大容量按相对实例起点的无符号偏移排序，超过 64 位无符号上界时排到末尾。这样超长恢复时间不会挡住恰在 `Long.MAX_VALUE` 纳秒到期的键。单调时钟的计时差按不超过 `Long.MAX_VALUE` 纳秒使用，允许跨越符号边界。
+
+[令牌桶测试](../framework-ratelimiter/src/test/java/com/cloud/framework/ratelimiter/local/TokenBucketRateLimiterTest.java) 用未约分的整数余额模型逐次核对放行结果，并覆盖最大参数和两种回收路径。
+
+### 精确滑动窗口
+
+[`SlidingWindowRateLimiter`](../framework-ratelimiter/src/main/java/com/cloud/framework/ratelimiter/local/SlidingWindowRateLimiter.java) 为每个键维护一个环形时间队列。同一纳秒内成功的许可分别入队。队列满且最早记录仍在窗口内时直接拒绝。放行时移除所有距当前时间至少一个窗口的记录，再把当前时间追加到队尾。如果最新记录也已到期，直接重置队首和长度。
+
+只有同键 `ConcurrentHashMap.compute` 回调访问可变队列。每次放行都发布新的 `Window` 对象，锁外判断只使用其中的最早时间、最新时间和满额标志。快速拒绝与条件删除复核外层版本身份，旧版本无法删除并发续期后的队列。
+
+数组从一个槽位开始，空间不足时按倍数增长，最多分配 `permits` 个槽位。仅扩容时按时间顺序复制队尾和回绕到数组开头的两段。单键连续填入 N 条记录的累计数组分配为 O(N)，稳定容量下不再复制数组，每次成功仍分配一个固定大小的状态摘要。每条记录至多出队一次，队列维护均摊 O(1)，单次扩容或批量移除部分过期记录最坏 O(permits)。数组不会随过期缩小，容量按历史峰值增长，所有键的当前数组合计最多 `maxKeys × permits` 个 long 槽位。扩容期间新旧数组会短暂共存。
+
+[滑动窗口测试](../framework-ratelimiter/src/test/java/com/cloud/framework/ratelimiter/local/SlidingWindowRateLimiterTest.java) 覆盖回绕后扩容、非二次幂额度、单调时间跨符号边界和大额度按需分配。并发测试还验证部分过期时的精确放行数，以及旧键续期和新键回收竞争时的额度归属。
+
+### 限频性能复验
+
+按[容量预算](SCOPE.md#framework-ratelimiter)估算常驻数组。部分过期和扩容发生在同键更新内，哈希碰撞会让其他键一起等待。所有记录都过期时只重置队列位置。下面的[独立入口](../framework-ratelimiter/src/test/java/com/cloud/framework/ratelimiter/local/RateLimiterBenchmark.java)使用 JDK 17，在根目录安装当前工作区后执行。不会进入默认测试或生产 JAR。
+
+```bash
+mvn install
+mvn -f framework-ratelimiter/pom.xml dependency:build-classpath -Dmdep.outputFile=target/probe.cp -DincludeScope=test
+cd framework-ratelimiter
+java -Xms384m -Xmx384m -cp "target/test-classes:target/classes:$(cat target/probe.cp)" com.cloud.framework.ratelimiter.local.RateLimiterBenchmark > target/ratelimiter.csv
+```
+
+分别用 1、8、32 个线程对单键、32 键及同哈希 32 键写满滑动窗口。间隔限频器预填 64 或 65 个键，分别冻结时钟持续拒绝新键、每次推进一纳秒并按 128 纳秒间隔回收。结束后再次验证可用容量。计数器在同样的步进时钟下轮换并清算校验总量。并发回收允许保守拒绝，吞吐按申请数统计。
+
+每组预热两轮、记录五轮，每轮 65,536 次操作，每线程每 127 次采样一次。比较相同机器、JDK、堆大小和负载下各列中位数。Mops 为每秒百万次，P50、P99 为纳秒，分配量为工作线程字节/次（不可用时为 -1）。`observed` 表示放行次数，计数器场景为最终清算前已输出的计数。回收场景需同时比较放行次数，避免将快速拒绝误读为有效吞吐提升。包含并发协调和模拟时钟成本，准备及清算不计时。先检查进程退出码和 120 行数据，再比较结果。普通回归不设吞吐门槛。
+
+### 间隔计数器
+
+[`IntervalCounter`](../framework-ratelimiter/src/main/java/com/cloud/framework/ratelimiter/counter/IntervalCounter.java) 位于 `com.cloud.framework.ratelimiter.counter`。只需要判断能否执行时使用 `RateLimiter`。需要统计被合并的次数时，每次都调用计数器，在得到摘要后执行日志等外部操作。两者的状态相互独立，先过滤再统计会漏掉被过滤的调用。
+
+```java
+private final IntervalCounter ignored = new IntervalCounter(Duration.ofMinutes(1));
+
+void recordIgnored(long batchSize) {
+    ignored.record(batchSize).ifPresent(summary ->
+            log.info("Ignored count={} windowMs={}", summary.count(), summary.elapsed().toMillis()));
+}
+```
+
+时间由 `System.nanoTime()` 提供，测试用包内构造器注入单调时钟。相邻轮换的时间差应不超过 `Long.MAX_VALUE` 纳秒，允许跨越符号边界。到期调用将新窗口通过 CAS 发布，只有成功者可以领取旧窗口的计数。首次调用按创建时间计算时长，后续以实际轮换时刻为准，空闲跨越多个间隔也只返回一份摘要。详见[计数契约](SCOPE.md#间隔计数器)。
+
+普通调用按线程 ID 低四位选择 16 个计数槽之一，用 CAS 累加正整数。槽位之间相距 128 字节，减少缓存行竞争。线程映射到同一槽仍可安全写入。轮换者逐槽原子交换为封存标记 `-1` 并求和。与轮换重叠的旧窗口写入如果先成功，次数由该槽的交换操作领取。如果先封存，写入者重新读取窗口和时间。槽内累加、跨槽汇总和加入触发批次均先检查剩余范围，超过上限时保留 `Long.MAX_VALUE`。不同轮换的摘要可能因调用线程调度而乱序返回。
+
+每个活跃窗口的计数数组占用 2 KiB 数据空间，普通累加复用数组。轮换需要扫描 16 个槽并分配新窗口，竞争失败的候选窗口会产生额外分配。极短间隔、大量实例或线程 ID 集中在同一槽时需评估成本。重试不执行日志或业务回调，不保证公平性或单次调用延迟上限。
+
+[间隔计数器测试](../framework-ratelimiter/src/test/java/com/cloud/framework/ratelimiter/counter/IntervalCounterTest.java) 验证时间边界、批量精度、饱和恢复、延迟写入及并发轮换的计数守恒。性能复核时对比短同步区、每次复制状态的 CAS、单槽 CAS 和分槽 CAS。使用单实例、1 至 32 个线程，分别测量长窗口和频繁轮换时的吞吐、延迟分位数和每次分配量。计数器之外的日志输出不计入测试。
+
+### 本地限频验证
+
+[容量索引测试](../framework-ratelimiter/src/test/java/com/cloud/framework/ratelimiter/local/IndexedCapacityTest.java) 验证 64 与 65 键的实现分界、等时到期、零散回收、部分恢复和时间溢出边界。[并发契约测试](../framework-ratelimiter/src/test/java/com/cloud/framework/ratelimiter/local/LocalRateLimiterContractTest.java) 检查同键竞争、哈希碰撞、快速拒绝与回收交错、并发清理时的保守拒绝和异常恢复。[边界测试](../framework-ratelimiter/src/test/java/com/cloud/framework/ratelimiter/local/RateLimiterBoundaryTest.java) 通过注入单调时间模拟跨符号边界、持续满额下逐键恢复和大额度滑动窗口，用固定种子的独立参考模型核对四种算法。运行 `mvn -pl framework-ratelimiter -am test` 可同时验证四种算法的时间边界。
+
 ## kernel 与 core 能力包
 
 - kernel 的 `error` 持有错误码结构、`BaseException`、通用 `FrameworkError` 与 `FrameworkException`，`validation` 持有 `Require`。kernel 不使用 Lombok、Spring 或其他三方依赖。

@@ -8,7 +8,7 @@
 
 | 状态 | 能力与验证范围 |
 | --- | --- |
-| 可用 | kernel、core、domain、id、message、persistence、lock 提供下表所列契约和本地实现。模块测试覆盖[错误码](framework-kernel/src/test/java/com/cloud/framework/kernel/error/FrameworkErrorTest.java)、[响应载荷](framework-core/src/test/java/com/cloud/framework/core/response/ResponsePayloadContractTest.java)、[消息头](framework-message/src/test/java/com/cloud/framework/message/integration/IntegrationEventHeadersTest.java)、[发布与 Outbox 参数校验](framework-message/src/test/java/com/cloud/framework/message/integration/IntegrationEventValidationTest.java)和[锁执行](framework-lock/src/test/java/com/cloud/framework/lock/DefaultLockExecutorTest.java)等行为。 |
+| 可用 | kernel、core、domain、id、message、persistence、lock、ratelimiter 提供下表所列契约和本地实现。模块测试覆盖[错误码](framework-kernel/src/test/java/com/cloud/framework/kernel/error/FrameworkErrorTest.java)、[响应载荷](framework-core/src/test/java/com/cloud/framework/core/response/ResponsePayloadContractTest.java)、[消息头](framework-message/src/test/java/com/cloud/framework/message/integration/IntegrationEventHeadersTest.java)、[发布与 Outbox 参数校验](framework-message/src/test/java/com/cloud/framework/message/integration/IntegrationEventValidationTest.java)和[锁执行](framework-lock/src/test/java/com/cloud/framework/lock/DefaultLockExecutorTest.java)等行为。 |
 | 预览 | audit 提供审计注解、终态记录接口和写入接口。[注解测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditTest.java)覆盖必填项、组合注解默认值和返回映射声明。[记录契约测试](framework-audit/src/test/java/com/cloud/framework/audit/AuditRecordTest.java)覆盖终态、载荷键和写入失败示例。相邻 [Starter](../framework-starter/docs/SCOPE.md#framework-starter-audit-actuator) 工作区已实现同步方法拦截和 Actuator 写入。[独立集成场景](../framework-starter/framework-starter-tests/framework-starter-audit-actuator-test/docs/MethodAuditIT.md)覆盖快照隔离、写入确认及失败交接。该验证由 Starter 单独执行，正式支持范围以所选版本为准。 |
 | 跨工程限制 | [异常与响应测试](framework-core/src/test/java/com/cloud/framework/core/response/ResultTest.java)覆盖技术诊断隔离和业务消息。升级前须将直接实现 `BaseError` 或继承 `BaseException` 的类型迁移到[技术或业务分支](docs/SCOPE.md#framework-kernel)，将 `FrameworkException` 的错误参数改为 `TechError` 并重新编译。WebMVC、WebFlux 的 HTTP 状态及响应内容仍需在 Starter 联合验证。 |
 
@@ -50,6 +50,7 @@
 | [`framework-id`](docs/SCOPE.md#framework-id) | `IdGenerator`/`LongIdGenerator` 发号抽象，按 generator name 取号 |
 | [`framework-message`](docs/SCOPE.md#framework-message) | 集成事件契约、统一消息 header、分区选择、发布与 outbox 端口 |
 | [`framework-persistence`](docs/SCOPE.md#framework-persistence) | 技术中立的持久化配置与表命名 prefix/suffix 处理 |
+| [`framework-ratelimiter`](docs/SCOPE.md#framework-ratelimiter) | 按键获取许可，提供最小间隔、固定窗口、精确滑动窗口和令牌桶四种[本地实现](docs/TECH.md#本地限频)，另提供[间隔计数器](docs/TECH.md#间隔计数器) |
 | [`framework-lock`](docs/SCOPE.md#framework-lock) | 锁上下文、锁执行器、锁提供者抽象（`LockContext`/`LockExecutor`/`LockProvider`） |
 
 ## 文档路由

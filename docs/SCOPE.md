@@ -29,7 +29,7 @@
 
 ### `framework-bom`
 
-- 提供 `framework` 工程内除 `framework-dependencies` 外的全部基础 module 版本约束：kernel、core、audit、domain、message、id、persistence、lock。
+- 提供 `framework` 工程内除 `framework-dependencies` 外的全部基础 module 版本约束：kernel、core、audit、domain、message、id、persistence、lock、ratelimiter。
 
 [模块目录](../framework-bom/)
 
@@ -107,6 +107,49 @@
 - `LockContext` 在构造时复制键段数组，`lockNames()` 和 `getLockNames()` 每次均返回副本。
 
 [模块目录](../framework-lock/) · 扩展实现 [`framework-starter-lock-redis`](../../framework-starter/docs/SCOPE.md#framework-starter-lock-redis)
+
+### `framework-ratelimiter`
+
+[`RateLimiter<K>`](../framework-ratelimiter/src/main/java/com/cloud/framework/ratelimiter/RateLimiter.java) 每次通过 `tryAcquire(key)` 申请一个许可。成功返回 `true` 并立即消费许可，后续操作失败也不归还。策略拒绝返回 `false`，不消耗额度，不等待新额度。实现故障以异常传播。调用方负责执行业务、记录日志和汇总次数。
+
+本地实现位于 `com.cloud.framework.ratelimiter.local`，线程安全，按实例隔离。同一实例内相等的键共享额度，键必须非空、不可变或保持稳定的相等性和哈希值。优先使用字符串、标识值或轻量的不可变组合键。`equals` 和 `hashCode` 必须快速且无阻塞，不做 I/O、不等待外部锁、不重入限频器。
+
+`tryAcquire` 不排队等待未来额度，但不保证无锁、无等待进度、公平性或固定延迟。调用线程可能参与桶级竞争和满额回收。`maxKeys` 只限制键数量，不限制内存字节数。被保留的键可能引用整个对象图，过期状态也可能留到下一次容量回收。精确滑动窗口的环形队列按需分配，每键最多容纳 `permits` 个时间点。过期后复用已分配的数组，直到移除该键。大额度时应评估[内存与更新成本](TECH.md#精确滑动窗口)。
+
+| 构造器 | 每键放行规则 |
+| --- | --- |
+| `IntervalRateLimiter(interval, maxKeys)` | 首次立即允许，此后两次成功至少相隔 interval，拒绝不延长间隔。 |
+| `FixedWindowRateLimiter(permits, window, maxKeys)` | 以实例创建时刻为共同起点，每个左闭右开窗口允许 permits 次。边界两侧可各用一整份额度。 |
+| `SlidingWindowRateLimiter(permits, window, maxKeys)` | 任意连续窗口 `(now - window, now]` 最多允许 permits 次，同一纳秒内成功的申请分别计数。 |
+| `TokenBucketRateLimiter(capacity, refillTokens, refillPeriod, maxKeys)` | 初始满桶，按每 refillPeriod 补充 refillTokens 个的速率连续恢复，保留小数余量，最多 capacity 个。 |
+
+**精确滑动窗口容量预算**。按所有键都曾用满额度且仍保留估算，时间数组数据区最多占用 `8 × permits × maxKeys` 字节。以下数值按二进制单位换算，不含键及其引用、对象头、索引、状态和扩容时尚未释放的旧数组。它们不能直接作为 JVM 堆上限。
+
+| 每键额度 | 最大键数 | 时间数组数据区 |
+| ---: | ---: | ---: |
+| 1,000 | 1,000 | 7.63 MiB |
+| 10,000 | 1,000 | 76.29 MiB |
+| 200,000 | 1,000 | 1.49 GiB |
+| 200,000 | 10,000 | 14.90 GiB |
+
+只有需要严格约束任意连续窗口时才选精确滑动窗口。若允许固定边界两侧分别用满额度，可用固定窗口。若需要限制突发并连续恢复额度，可用令牌桶。只约束两次成功的最小间隔时可用间隔限频器。后三者都无需为每次成功保留时间点。大额度上线前应按活跃键峰值核算堆余量，并在目标并发度下[复验延迟](TECH.md#限频性能复验)。
+
+数量参数均为正 `int`，时间参数均为能转换为正 `long` 纳秒数的 `Duration`。令牌桶的容量、补充数量和周期可在各自范围内独立配置，容量与周期纳秒数的乘积可以超过 `Long.MAX_VALUE`。例如 `new TokenBucketRateLimiter<String>(200_000, 200_000, Duration.ofDays(1), 64)` 允许每键初始突发 20 万次，此后每 432 毫秒恢复一枚令牌。详见[令牌桶精度与回收](TECH.md#令牌桶精度与回收)。参数或键非法时抛出 `FrameworkException`。
+
+每个实例最多跟踪 `maxKeys` 个键，只回收已恢复全部额度的状态。实例重建后额度重置，不跨进程共享。
+
+- 最小间隔限频在 `maxKeys ≤ 64` 时使用[按时间排列的快照](TECH.md#并发放行与容量回收)。过期项移除和当前放行一次生效。并发更新冲突后重新判断，不因另一个线程正在回收而直接拒绝。有效组合占满时拒绝新键。
+- 其余场景在槽位不足时尝试回收一个键，再申请一次。并发清理、索引更新或其他申请抢先占用槽位时，新键可能保守拒绝。拒绝不预留未来额度，后续请求重新判断。已有键不因其他键占满容量而失去剩余额度。
+
+#### 间隔计数器
+
+[`IntervalCounter`](../framework-ratelimiter/src/main/java/com/cloud/framework/ratelimiter/counter/IntervalCounter.java) 按实例聚合次数，独立于 `RateLimiter`，不决定是否执行业务。每个统计维度复用一个实例。构造参数 `interval` 必须能转换为正 `long` 纳秒数。`record()` 等价于 `record(1)`，`record(long count)` 接受正数。非法输入抛出 `FrameworkException`，不改变计数。
+
+- 返回值为 `Optional<IntervalCounter.Summary>`。首次立即返回本次计数，`elapsed` 从创建时算起。此后未到间隔时累计并返回空，达到间隔的调用将自身计数和待汇总次数一起返回，下一段从本次轮换起算。
+- 同一次轮换仅一个调用方领取摘要。累计超过 `Long.MAX_VALUE` 时饱和至该值，不提前轮换。摘要中的最大值可能表示已超出范围。下一窗口重新从零累计。
+- 无后台刷新、关闭清算或输出失败恢复。没有后续调用时尾部计数不会自动输出。调用方负责处理摘要，适合诊断汇总，需精确持久化或保证关停清算时应另行管理。
+
+[模块目录](../framework-ratelimiter/) · [实现及成本](TECH.md#本地限频)
 
 ### `framework-message`
 

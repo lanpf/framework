@@ -6,7 +6,7 @@
 
     <groupId>com.cloud</groupId>
     <artifactId>framework-bom</artifactId>
-    <version>0.6.0-SNAPSHOT</version>
+    <version>0.7.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>framework-bom</name>
@@ -56,6 +56,11 @@
             <dependency>
                 <groupId>com.cloud</groupId>
                 <artifactId>framework-lock</artifactId>
+                <version>${revision.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cloud</groupId>
+                <artifactId>framework-ratelimiter</artifactId>
                 <version>${revision.version}</version>
             </dependency>
         </dependencies>

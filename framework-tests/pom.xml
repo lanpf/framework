@@ -60,6 +60,11 @@
         </dependency>
         <dependency>
             <groupId>com.cloud</groupId>
+            <artifactId>framework-ratelimiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.cloud</groupId>
             <artifactId>framework-message</artifactId>
             <scope>test</scope>
         </dependency>

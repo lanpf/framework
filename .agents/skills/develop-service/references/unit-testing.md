@@ -4,6 +4,7 @@
 
 - [Phase and boundaries](#phase-and-boundaries)
 - [Structure and naming](#structure-and-naming)
+- [Concurrency testing](#concurrency-testing)
 - [Public contract regression](#public-contract-regression)
 
 ## Phase and boundaries
@@ -19,6 +20,11 @@
 - **TEST-UNIT-CLASS-NAME-001** **[REQUIRED][BASELINE]** — Name unit and module contract tests `*Test`.
 - **TEST-UNIT-RUNNER-001** **[REQUIRED][BASELINE]** — Run unit and module contract tests with Maven Surefire in the test phase.
 - **TEST-METHOD-NAME-001** **[DEFAULT][BASELINE]** — Name test methods `should<ExpectedBehavior>` to state the observable behavior directly.
+
+## Concurrency testing
+
+- **TEST-CONCURRENCY-001** **[REQUIRED][TOPIC]** — When adding or changing shared state or concurrency controls, test contention, repeated execution, visibility, failure recovery and resource release as applicable to the contract. For rate limiting, aggregation, window rotation, capacity limits and shutdown draining, verify admissions against the configured policy, count conservation, window boundaries, capacity bounds and no lost or duplicated work during concurrent shutdown as applicable.
+- **TEST-CONCURRENCY-COORDINATION-001** **[DEFAULT][TOPIC]** — Prefer `CountDownLatch`, `CyclicBarrier`, `Phaser` or similar coordination to control test order and an injectable time source for windows and expiration boundaries. Avoid inferring thread state from fixed `Thread.sleep()` delays. Bound waits and release executors and other resources even when assertions fail.
 
 ## Public contract regression
 

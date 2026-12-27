@@ -3,6 +3,7 @@
 ## Contents
 
 - [Language and data design](#language-and-data-design)
+- [Concurrency and shared state](#concurrency-and-shared-state)
 - [Collection ownership and defensive copying](#collection-ownership-and-defensive-copying)
 - [Readable modern Java](#readable-modern-java)
 
@@ -15,6 +16,16 @@
 - **JAVA-RECORD-001** **[DEFAULT][BASELINE]** — Prefer `record` for data carriers whose state is complete at construction, remains immutable, and does not require inheritance, proxies, or JavaBean setter binding.
 - **JAVA-CLASS-001** **[REQUIRED][BASELINE]** — Use an ordinary class when the type requires inheritance, mutable state, framework proxying, JavaBean shape, or complex domain behavior.
 - **JAVA-TYPE-001** **[DEFAULT][BASELINE]** — Prefer wrapper types such as `Integer`, `Long`, and `Boolean`; use primitives only for intentional default values, performance characteristics, or explicitly non-null semantics.
+
+## Concurrency and shared state
+
+- **JAVA-CONCURRENCY-STATE-001** **[REQUIRED][BASELINE]** — Define how access to shared mutable state is coordinated. Ensure the required visibility, atomicity and consistency. Prefer immutable objects, immutable snapshots or thread confinement. Never race on ordinary collections or fields or assume an uncoordinated read-modify-write sequence is atomic.
+- **JAVA-CONCURRENCY-INITIALIZATION-001** **[DEFAULT][BASELINE]** — Allow synchronization such as `synchronized` for startup registration, one-time or lazy initialization and lifecycle coordination. Publish lazily initialized state safely and avoid repeated locking on frequent reads after initialization.
+- **JAVA-CONCURRENCY-RUNTIME-001** **[DEFAULT][BASELINE]** — On high-concurrency paths such as requests, message consumption, event publication, asynchronous callbacks and diagnostics, prefer immutable snapshots, atomics, concurrent collections or isolation by key. Avoid one lock shared by all calls. Document the protected state, granularity, critical section and reason for any shared mutex.
+- **JAVA-CONCURRENCY-CRITICAL-SECTION-001** **[REQUIRED][BASELINE]** — Inside a shared in-process mutex at runtime, perform only operations essential to shared state consistency. Never access databases, make network calls, perform file I/O, log, wait for asynchronous results or invoke extensions of unbounded duration while holding the lock. Capture immutable snapshots under the lock and perform notifications, logging and other external actions after releasing it.
+- **JAVA-CONCURRENCY-ATOMICITY-001** **[REQUIRED][BASELINE]** — Check atomicity across the entire state transition when using `ConcurrentHashMap`, `AtomicLong`, `LongAdder`, `volatile` or similar mechanisms. Individual operation guarantees do not imply compound atomicity. Preserve consistency contracts for capacity limits, window rotation, related updates, counter resets and task ownership transfers.
+- **JAVA-CONCURRENCY-NONBLOCKING-001** **[REQUIRED][TOPIC]** — On threads with a nonblocking contract, including WebFlux and Reactor event loops, do not make blocking remote calls, block while waiting or perform operations subject to sustained lock contention. Isolate unavoidable blocking work on separate resources with explicit capacity limits, timeouts and rejection policies.
+- **JAVA-CONCURRENCY-CAS-001** **[DEFAULT][TOPIC]** — For CAS, spinning or optimistic retries, assess contention, retry cost, allocations and starvation. Keep external side effects outside repeatable update logic to avoid duplicate effects. Avoid sustained unproductive spinning under contention.
 
 ## Collection ownership and defensive copying
 
