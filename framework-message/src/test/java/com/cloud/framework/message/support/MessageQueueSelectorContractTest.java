@@ -2,7 +2,6 @@ package com.cloud.framework.message.support;
 
 import com.cloud.framework.kernel.error.FrameworkError;
 import com.cloud.framework.kernel.error.FrameworkException;
-import com.cloud.framework.message.error.MessageError;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -30,9 +29,13 @@ class MessageQueueSelectorContractTest {
     @MethodSource("selectors")
     void shouldRejectNonPositivePartitionCountBeforeResolvingKey(MessageQueueSelector selector) {
         assertThatThrownBy(() -> selector.select(0, null))
-                .isInstanceOf(FrameworkException.class).hasMessage("partitions must be positive");
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("partitions must be positive");
         assertThatThrownBy(() -> selector.select(-1, null))
-                .isInstanceOf(FrameworkException.class).hasMessage("partitions must be positive");
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasMessage("partitions must be positive");
     }
 
     @ParameterizedTest
@@ -40,11 +43,13 @@ class MessageQueueSelectorContractTest {
     void shouldRejectMissingPartitionKeyAfterValidatingCount(MessageQueueSelector selector) {
         assertThatThrownBy(() -> selector.select(4, null))
                 .isInstanceOf(FrameworkException.class)
-                .hasFieldOrPropertyWithValue("errorCode", MessageError.PARTITION_KEY_MISSING.errorCode())
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasFieldOrPropertyWithValue("errorMessage", "FRAMEWORK: Illegal argument")
                 .hasMessage("partition key is required");
         assertThatThrownBy(() -> selector.select(4, Map.of()))
                 .isInstanceOf(FrameworkException.class)
-                .hasFieldOrPropertyWithValue("errorCode", MessageError.PARTITION_KEY_MISSING.errorCode())
+                .hasFieldOrPropertyWithValue("errorCode", "100001")
+                .hasFieldOrPropertyWithValue("errorMessage", "FRAMEWORK: Illegal argument")
                 .hasMessage("x-partition-key is required");
     }
 

@@ -1,16 +1,10 @@
 package com.cloud.framework.lock;
 
 import com.cloud.framework.kernel.validation.Require;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import org.hibernate.validator.constraints.time.DurationMin;
 
 import java.time.Duration;
 
-public record LockContext(
-        @NotNull @DurationMin(seconds = 0) Duration waitTime,
-        @NotEmpty String... lockNames
-) {
+public record LockContext(Duration waitTime, String... lockNames) {
 
     private static final Duration MAX_WAIT_TIME = Duration.ofNanos(Long.MAX_VALUE);
 
@@ -26,7 +20,7 @@ public record LockContext(
         }
     }
 
-    public LockContext(@NotEmpty String... lockNames) {
+    public LockContext(String... lockNames) {
         this(Duration.ZERO, lockNames);
     }
 

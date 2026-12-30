@@ -3,6 +3,7 @@
 ## Contents
 
 - [Language and data design](#language-and-data-design)
+- [Read-only data interfaces](#read-only-data-interfaces)
 - [Concurrency and shared state](#concurrency-and-shared-state)
 - [Collection ownership and defensive copying](#collection-ownership-and-defensive-copying)
 - [Readable modern Java](#readable-modern-java)
@@ -14,8 +15,18 @@
 - **JAVA-VAR-001** **[REQUIRED][BASELINE]** — Production code must not use `var`, including local variables, loop variables, try-with-resources variables, and lambda parameters; use an explicit type wherever a type declaration is needed.
 - **JAVA-VAR-002** **[REQUIRED][BASELINE]** — Only test source sets may use `var`, and only when the initializer itself clearly shows the concrete type; declare the type explicitly when determining it requires reading a called method declaration or relying on generic type inference. Test source sets include unit tests, integration tests, and dedicated test support; a type in production sources is not exempt merely because its name contains `Test`.
 - **JAVA-RECORD-001** **[DEFAULT][BASELINE]** — Prefer `record` for data carriers whose state is complete at construction, remains immutable, and does not require inheritance, proxies, or JavaBean setter binding.
-- **JAVA-CLASS-001** **[REQUIRED][BASELINE]** — Use an ordinary class when the type requires inheritance, mutable state, framework proxying, JavaBean shape, or complex domain behavior.
+- **JAVA-CLASS-001** **[REQUIRED][BASELINE]** — Use ordinary classes for class inheritance, mutable state, framework proxies, JavaBean setter binding or complex domain behavior. Read-only getters and interface implementation alone do not preclude records.
 - **JAVA-TYPE-001** **[DEFAULT][BASELINE]** — Prefer wrapper types such as `Integer`, `Long`, and `Boolean`; use primitives only for intentional default values, performance characteristics, or explicitly non-null semantics.
+- **JAVA-GENERIC-001** **[DEFAULT][TOPIC]** — Use type parameters for useful type relationships. Prefer a wildcard for an arbitrary callback result unrelated to other arguments or the method result.
+
+## Read-only data interfaces
+
+- **JAVA-DATA-CONTRACT-001** **[DEFAULT][TOPIC]** — Prefer dual accessors for public read-only data interfaces needing both record implementations and JavaBean access. Do not impose them on plain records, behavior, strategy or repository interfaces. Follow binding and persistence requirements for those models.
+- **JAVA-DATA-ACCESSOR-001** **[REQUIRED][TOPIC]** — Make the abstract record-style accessor authoritative. The JavaBean default getter delegates to it in one direction, e.g. `default T getPayload() { return payload(); }`.
+- **JAVA-DATA-ACCESSOR-002** **[REQUIRED][TOPIC]** — Both accessors must agree on type, value and meaning. Avoid mutual recursion, separate state and side effects.
+- **JAVA-DATA-ACCESSOR-003** **[DEFAULT][TOPIC]** — Inherit default getters where possible. Avoid redundant handwritten or generated overrides.
+- **JAVA-DATA-ACCESSOR-004** **[REQUIRED][TOPIC]** — Verify property discovery, constraint paths and serialization with the components actually used. Emit each logical property only once.
+- **JAVA-DATA-ACCESSOR-005** **[REQUIRED][TOPIC]** — Do not redeclare getter constraints or cascades on implementation fields, record components or overrides. Enforce construction invariants immediately without relying on a later proxy call.
 
 ## Concurrency and shared state
 

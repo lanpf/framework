@@ -14,7 +14,7 @@
 
 使用方须将 `ErrorCodeNamespace.BIZ` 迁移至 `ErrorCodeNamespace.SERVICE` 并重新编译，同时检查按枚举名保存的配置和数据。六位错误码保持不变，`BaseError` 生成的默认消息前缀随枚举名变为 `SERVICE: `。
 
-升级[消息模块](docs/SCOPE.md#framework-message)前，核对事件创建方、历史待发事件和测试数据是否具备四个非空白身份字段和发生时间。消息头构造及默认批量发布会拒绝缺失字段。自定义发布器和 Outbox 需在首次发送或写入前执行[事件校验](docs/TECH.md#事件完整性校验)。
+[消息模块](docs/SCOPE.md#framework-message)的事件发布、Outbox 追加、分区与延迟发送端口依赖有效的[方法校验](docs/TECH.md#事件完整性校验)。消息头工具只映射已校验的身份字段。使用[四项消息错误码](docs/TECH.md#分区发送确认)的适配器须同步调整依赖、配置和参数错误处理并重新编译。
 
 升级[响应契约](docs/SCOPE.md#framework-core)时，检查直接构造和反序列化的响应是否包含非空白响应码。所有 `failure` 入口都拒绝成功码 `0`，成功响应请使用 `success`。
 
@@ -22,10 +22,10 @@
 
 ## 消费依赖
 
-只使用事件发布端口、普通响应或锁上下文时，声明对应能力模块即可。使用下列功能时，消费方还需按[依赖说明](docs/TECH.md#消费方依赖)显式声明三方库。单独导入 `framework-bom` 时，三方版本由消费方管理。
+只使用哈希取模分区算法、普通响应或锁上下文时，声明对应能力模块即可。使用下列功能时，消费方还需按[依赖说明](docs/TECH.md#消费方依赖)显式声明三方库。单独导入 `framework-bom` 时，三方版本由消费方管理。
 
 - 一致性哈希分区需要 `com.google.guava:guava`。
-- 方法校验需要 `jakarta.validation:jakarta.validation-api` 和校验实现。锁及 REST 超时约束使用 `org.hibernate.validator:hibernate-validator`。
+- 方法校验需要 `jakarta.validation:jakarta.validation-api` 和校验实现。锁上下文和执行器通过 `Require` 直接检查，不需要校验代理。REST 超时约束使用 `org.hibernate.validator:hibernate-validator`。
 - 复用 `MapStructConfig` 需要 `org.mapstruct:mapstruct`、编译期处理器 `org.mapstruct:mapstruct-processor` 和 Spring 组件支持。
 
 ## 构建与验证

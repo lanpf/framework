@@ -2,52 +2,71 @@ package com.cloud.framework.kernel.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 class FrameworkErrorTest {
 
     @Test
-    void shouldFormatCommonErrorCodeWithFixedSixDigits() {
-        assertThat(FrameworkError.ILLEGAL_ARGUMENT.errorCode()).isEqualTo("100001");
-        assertThat(FrameworkError.ILLEGAL_ARGUMENT.errorMessage()).isEqualTo("FRAMEWORK: Illegal argument");
-        assertThat(FrameworkError.ILLEGAL_STATE.errorCode()).isEqualTo("100002");
-        assertThat(FrameworkError.ILLEGAL_STATE.errorMessage()).isEqualTo("FRAMEWORK: Illegal state");
+    void shouldKeepSevenStableCodesAndStandardMessages() {
+        assertThat(FrameworkError.values())
+                .extracting(FrameworkError::name, FrameworkError::errorCode, FrameworkError::message)
+                .containsExactly(
+                        tuple("INTERNAL_ERROR", "100000", "Internal error"),
+                        tuple("ILLEGAL_ARGUMENT", "100001", "Illegal argument"),
+                        tuple("ILLEGAL_STATE", "100002", "Illegal state"),
+                        tuple("DEPENDENCY_MISSING", "100003", "Missing dependency"),
+                        tuple("CONFIGURATION_INVALID", "100004", "Invalid configuration"),
+                        tuple("SERIALIZATION_FAILED", "100005", "Serialization failed"),
+                        tuple("DESERIALIZATION_FAILED", "100006", "Deserialization failed")
+                );
     }
 
     @Test
-    void shouldExposeEnglishDefaultMessagesForEveryFrameworkError() {
-        for (FrameworkError error : FrameworkError.values()) {
-            assertThat(error.message()).as(error.name()).matches("(?=.*[A-Za-z])[\\x20-\\x7E]+");
-            assertThat(error.errorMessage()).isEqualTo("FRAMEWORK: " + error.message());
-            FrameworkException exception = new FrameworkException(error);
-            assertThat(exception.getErrorCode()).isEqualTo(error.errorCode());
-            assertThat(exception).hasMessage(error.errorMessage());
-        }
+    void shouldKeepDiagnosticsAndCausesSeparateFromPublicMessages() {
+        assertFactories(FrameworkError.INTERNAL_ERROR, FrameworkException::internalError,
+                FrameworkException::internalError, FrameworkException::internalError);
+        assertFactories(FrameworkError.ILLEGAL_ARGUMENT, FrameworkException::illegalArgument,
+                FrameworkException::illegalArgument, FrameworkException::illegalArgument);
+        assertFactories(FrameworkError.ILLEGAL_STATE, FrameworkException::illegalState,
+                FrameworkException::illegalState, FrameworkException::illegalState);
+        assertFactories(FrameworkError.DEPENDENCY_MISSING, FrameworkException::dependencyMissing,
+                FrameworkException::dependencyMissing, FrameworkException::dependencyMissing);
+        assertFactories(FrameworkError.CONFIGURATION_INVALID, FrameworkException::configurationInvalid,
+                FrameworkException::configurationInvalid, FrameworkException::configurationInvalid);
+        assertFactories(FrameworkError.SERIALIZATION_FAILED, FrameworkException::serializationFailed,
+                FrameworkException::serializationFailed, FrameworkException::serializationFailed);
+        assertFactories(FrameworkError.DESERIALIZATION_FAILED, FrameworkException::deserializationFailed,
+                FrameworkException::deserializationFailed, FrameworkException::deserializationFailed);
     }
 
-    @Test
-    void shouldExposeDefaultTechnicalExceptionFactories() {
-        assertThat(FrameworkException.illegalArgument())
-                .hasFieldOrPropertyWithValue("errorCode", FrameworkError.ILLEGAL_ARGUMENT.errorCode())
-                .hasMessage(FrameworkError.ILLEGAL_ARGUMENT.errorMessage());
-        assertThat(FrameworkException.illegalState())
-                .hasFieldOrPropertyWithValue("errorCode", FrameworkError.ILLEGAL_STATE.errorCode())
-                .hasMessage(FrameworkError.ILLEGAL_STATE.errorMessage());
-    }
-
-    @Test
-    void shouldKeepExplicitTechnicalDiagnosticsWithoutChangingErrorCodes() {
-        FrameworkException exception = FrameworkException.illegalArgument("repository must not be null");
-        assertThat(exception.getErrorCode()).isEqualTo(FrameworkError.ILLEGAL_ARGUMENT.errorCode());
-        assertThat(exception.getError()).isSameAs(FrameworkError.ILLEGAL_ARGUMENT);
-        assertThat(exception.getErrorMessage()).isEqualTo(FrameworkError.ILLEGAL_ARGUMENT.errorMessage());
-        assertThat(exception).hasMessage("repository must not be null");
-        assertThat(FrameworkException.illegalState("repository is closed"))
-                .hasFieldOrPropertyWithValue("errorCode", FrameworkError.ILLEGAL_STATE.errorCode())
-                .hasMessage("repository is closed");
+    private static void assertFactories(
+            FrameworkError error,
+            Supplier<FrameworkException> standard,
+            Function<String, FrameworkException> diagnostic,
+            BiFunction<String, Throwable, FrameworkException> caused
+    ) {
+        String publicMessage = "FRAMEWORK: " + error.message();
+        String detail = "Internal diagnostic";
+        Throwable cause = new IllegalStateException("Private cause");
+        FrameworkException defaultFailure = standard.get();
+        FrameworkException detailedFailure = diagnostic.apply(detail);
+        FrameworkException wrappedFailure = caused.apply(detail, cause);
+        assertThat(defaultFailure).hasMessage(publicMessage).hasNoCause();
+        assertThat(detailedFailure).hasMessage(detail).hasNoCause();
+        assertThat(wrappedFailure).hasMessage(detail).hasCause(cause);
+        assertThat(List.of(defaultFailure, detailedFailure, wrappedFailure)).allSatisfy(failure -> {
+            assertThat(failure.getError()).isSameAs(error);
+            assertThat(failure.getErrorCode()).isEqualTo(error.errorCode());
+            assertThat(failure.getErrorMessage()).isEqualTo(publicMessage);
+        });
     }
 
     @Test

@@ -17,6 +17,18 @@ class LongIdGeneratorTest {
     }
 
     @Test
+    void shouldRejectMissingNamesBeforeDelegating() {
+        LongIdGenerator generator = name -> {
+            throw new AssertionError("Invalid names must not reach the generator");
+        };
+        for (String name : new String[]{null, "", " "}) {
+            assertThatThrownBy(() -> generator.nextLongId(name))
+                    .isInstanceOf(FrameworkException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", "100001");
+        }
+    }
+
+    @Test
     void shouldRejectNullGeneratedIdAsIllegalState() {
         LongIdGenerator generator = name -> null;
 

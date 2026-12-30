@@ -1,13 +1,8 @@
 package com.cloud.framework.lock;
 
 import com.cloud.framework.kernel.error.FrameworkException;
-import jakarta.validation.Validation;
-import jakarta.validation.ValidatorFactory;
-import jakarta.validation.executable.ExecutableValidator;
-import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Callable;
@@ -102,25 +97,22 @@ class DefaultLockExecutorTest {
     }
 
     @Test
-    void shouldInheritParameterConstraintsForDirectAndDefaultMethods() throws Exception {
-        DefaultLockExecutor executor = new DefaultLockExecutor(names -> new ReentrantLock());
-        try (ValidatorFactory factory = Validation.byDefaultProvider().configure()
-                .messageInterpolator(new ParameterMessageInterpolator()).buildValidatorFactory()) {
-            ExecutableValidator validator = factory.getValidator().forExecutables();
-            Method callable = DefaultLockExecutor.class.getMethod("execute", LockContext.class, Callable.class);
-            Method runnable = DefaultLockExecutor.class.getMethod(
-                    "execute", LockContext.class, LockExecutor.ThrowingRunnable.class);
-            assertEquals(2, validator.validateParameters(executor, callable, new Object[]{null, null}).size());
-            assertEquals(2, validator.validateParameters(executor, runnable, new Object[]{null, null}).size());
-            Object[] valid = {new LockContext("order"), (Callable<String>) () -> "created"};
-            assertEquals(0, validator.validateParameters(executor, callable, valid).size());
-
-            LockProvider provider = names -> new ReentrantLock();
-            Method obtain = LockProvider.class.getMethod("obtain", String[].class);
-            Object[] keys = {new String[]{"order"}};
-            assertEquals(0, validator.validateParameters(provider, obtain, keys).size());
-            assertEquals(1, validator.validateParameters(provider, obtain, new Object[]{new String[0]}).size());
-        }
+    void shouldRejectInvalidArgumentsBeforeObtainingLockWithoutAProxy() {
+        LockExecutor executor = new DefaultLockExecutor(names -> {
+            throw new AssertionError("Invalid calls must not reach the provider");
+        });
+        LockContext context = new LockContext("order");
+        LockExecutor.ThrowingRunnable runnable = () -> {};
+        assertEquals("100001", assertThrows(FrameworkException.class,
+                () -> executor.execute(context, (LockExecutor.ThrowingRunnable) null)).getErrorCode());
+        assertEquals("100001", assertThrows(FrameworkException.class,
+                () -> executor.execute(null, runnable)).getErrorCode());
+        assertEquals("100001", assertThrows(FrameworkException.class,
+                () -> executor.execute(context, (Callable<String>) null)).getErrorCode());
+        FrameworkException failure = assertThrows(FrameworkException.class,
+                () -> executor.execute(null, () -> "created"));
+        assertEquals("100001", failure.getErrorCode());
+        assertEquals("context must not be null", failure.getMessage());
     }
 
     @Test
@@ -234,28 +226,6 @@ class DefaultLockExecutorTest {
 
         assertEquals("100002", exception.getErrorCode());
         assertFalse(callbackCalled.get());
-    }
-
-    @Test
-    void shouldRejectNullContext() {
-        DefaultLockExecutor executor = new DefaultLockExecutor(lockNames -> new ReentrantLock());
-        Callable<String> callback = () -> "created";
-
-        FrameworkException exception = assertThrows(
-                FrameworkException.class,
-                () -> executor.execute(null, callback)
-        );
-        assertEquals("context must not be null", exception.getMessage());
-    }
-
-    @Test
-    void shouldRejectNullCallback() {
-        DefaultLockExecutor executor = new DefaultLockExecutor(lockNames -> new ReentrantLock());
-
-        assertThrows(
-                FrameworkException.class,
-                () -> executor.execute(new LockContext("create-order"), (Callable<String>) null)
-        );
     }
 
     private static final class UnavailableLock extends ReentrantLock {

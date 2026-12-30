@@ -1,5 +1,6 @@
 package com.cloud.framework.core.http;
 
+import com.cloud.framework.kernel.error.FrameworkException;
 import com.cloud.framework.kernel.validation.Require;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
@@ -35,8 +36,8 @@ public enum RequestHeader {
     private static final String NAME_TOKEN = "[!#$%&'*+.^_`|~0-9A-Za-z-]+";
 
     private static final Map<String, RequestHeader> INDEXED
-            = Require.noDuplicates(List.of(values()), v -> normalizeName(v.headerName),
-                    "registered header names must be non-null and unique ignoring case");
+            = Require.noDuplicates(List.of(values()), header -> registeredName(header.headerName),
+                    () -> FrameworkException.configurationInvalid("Registered header names must be unique ignoring case"));
 
     public String headerName() { return getHeaderName(); }
     public HeaderType headerType() { return getHeaderType(); }
@@ -54,13 +55,23 @@ public enum RequestHeader {
                 : INDEXED.values().stream().filter(v -> v.headerType == headerType).collect(Collectors.toUnmodifiableSet());
     }
 
+    static String registeredName(String headerName) {
+        return Require.satisfies(headerName, RequestHeader::isValidName,
+                () -> FrameworkException.configurationInvalid("Registered header name must be a valid HTTP token"))
+                .toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean isValidName(String name) {
+        return name.length() <= MAX_NAME_LENGTH && name.matches(NAME_TOKEN);
+    }
+
     public static String normalizeName(String headerName) {
         if (headerName == null) {
             return null;
         }
         return Require.satisfies(
                 headerName,
-                name -> name.length() <= MAX_NAME_LENGTH && name.matches(NAME_TOKEN),
+                RequestHeader::isValidName,
                 "headerName must be a valid HTTP token of 1 to " + MAX_NAME_LENGTH + " characters"
         ).toLowerCase(Locale.ROOT);
     }

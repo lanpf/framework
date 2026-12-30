@@ -15,8 +15,9 @@ public class NamespacedResourceNameResolver implements ResourceNameResolver {
 
     @Override
     public String resolve(String... names) {
-        return namespaceResolver.resolve(namespaced)
-                + delimiter()
-                + String.join(delimiter(), normalize(names));
+        String[] segments = normalize(names);
+        String namespace = namespaceResolver.resolve(namespaced);
+        Require.state(namespace != null && !namespace.isBlank(), "namespaceResolver must return a nonblank prefix");
+        return namespace + delimiter() + String.join(delimiter(), segments);
     }
 }

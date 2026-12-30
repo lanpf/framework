@@ -1,14 +1,10 @@
 package com.cloud.framework.lock;
 
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-
 import java.util.concurrent.locks.Lock;
 
 @FunctionalInterface
 public interface LockProvider {
 
-    /** 接收 LockContext 已逐项校验的非空白键段。 */
-    @NotNull
-    Lock obtain(@NotEmpty String... lockNames);
+    /** 实现须在归一化前拒绝 null、空数组和任一 null 或空白键段，返回非空锁。 */
+    Lock obtain(String... lockNames);
 }

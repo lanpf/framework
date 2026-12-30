@@ -39,7 +39,7 @@
 - `BaseError` 只允许 `TechError` 和 `BizError` 直接继承，`BaseException` 只允许 `TechException` 和 `BizException` 直接继承。使用方通过这四个开放分支扩展错误和异常。
 - `BaseException.getErrorCode()` 保留构造时的错误码，`getError()` 返回原始错误对象，`getErrorMessage()` 提供对外消息。
 - `TechException` 及其子类 `FrameworkException` 对外返回技术错误的标准消息，`getMessage()` 可保留内部诊断。`BizException` 的异常消息和对外消息均来自业务错误定义。业务服务应通过自己的子类表达具体业务拒绝。
-- `FrameworkError` 只表达跨能力通用的内部错误、非法技术参数和非法执行状态；可识别的能力错误由对应 framework 或 starter module 声明。
+- `FrameworkError` 定义[七项跨能力通用技术错误](TECH.md#框架错误归属)，覆盖内部错误、非法参数、非法状态、依赖缺失、配置非法、序列化和反序列化失败。具有独立处置语义的错误由所属能力声明。
 
 [模块目录](../framework-kernel/)
 
@@ -58,7 +58,7 @@
 ### `framework-core`
 
 - 提供请求、响应、分页、HTTP 请求头、命名空间与资源命名等基础契约，以及 REST 客户端参数和 MapStruct 公共配置。
-- `Request` 是请求标记接口。使用方按需用 `ClientAppRequest`、`AuthenticatedSessionAppRequest` 或 `AuthenticatedSessionClientAppRequest` 组合应用、客户端和会话上下文。字段、必填性与会话类型见[共享请求头](PROTOCOL.md#http-请求头)。
+- `Request` 是请求标记接口。使用方按需用 `ClientAppRequest`、`AuthenticatedSessionAppRequest` 或 `AuthenticatedSessionClientAppRequest` 组合应用、客户端和会话上下文。客户端与会话必填约束由上下文接口的 Getter 声明，数据绑定后统一校验。字段、必填性与会话类型见[共享请求头](PROTOCOL.md#http-请求头)。
 - Web starter 在请求体反序列化后、参数校验前，从受保护的请求头绑定上述上下文字段。请求头缺失时，对应字段也会覆盖为 `null`。`framework-core` 定义共享契约，Gateway 负责验证入口上下文、清除外部声明并按策略写入可信请求头。业务目标使用独立字段，例如 `targetAppId`，以区别于入口上下文的 `appId`。详见 [Gateway 职责文档](../../gateway/docs/SCOPE.md)。
 - `RequestHeader` 统一声明已登记的 App、Client、用户、会话和签名请求头，`headerName()` 返回线上的规范名称，`HeaderType` 表示用途分类。`normalizeName()` 校验 HTTP 字段名并生成小写比较键，遇到空白或其他非法字符时拒绝。`fromName()` 对 `null` 或合法但未登记的名称返回空，`fromType()` 返回相应分类的不可变集合。
 - 分页请求通过 `Pagination` 声明页码和页大小，默认值分别为 1 和 20，页大小上限为 200。只含分页参数时可用 `PageQueryRequest`，需要其他字段时由请求类型实现 `Pagination`。`PageQuery` 是解析默认值后的不可变查询条件，提供从零开始的页号及偏移量换算，并拒绝非法页码或页大小。
@@ -67,7 +67,7 @@
 - `Result.failure(BaseException)` 和 `PageResult.failure(BaseException)` 使用异常捕获的错误码和对外消息。直接传入字符串时，由调用方保证消息适合公开。
 - `RequestError` 定义请求校验失败、请求体格式错误和请求被拒绝的共享错误码，复用 `framework-kernel` 的错误码契约。
 - `NullSafe` 适用于 `null` 与空容器等价的场景。`visit()` 跳过 `null` 容器，`copyTo*()` 返回不可修改的浅复制，并将 `null` 容器归一为空。`copyToOrderedSet()` 和 `copyToOrderedMap()` 保留输入的迭代顺序。遍历和复制均拒绝 `null` 元素、键和值。
-- 命名空间与资源命名：`Namespaced` 声明命名空间载体，载体必须非空，其命名空间值允许为空，`NamespaceResolver` 解析命名空间前缀，`ResourceNameResolver` 把业务键段解析为最终资源名（分隔符 `:`，跳过空白键段）；`DefaultResourceNameResolver` 只拼接键段，`NamespacedResourceNameResolver` 在键段前注入命名空间。
+- 命名空间与资源命名：`Namespaced` 声明命名空间载体，载体必须非空，其命名空间值允许为空，`NamespaceResolver` 解析命名空间前缀，`ResourceNameResolver` 把业务键段解析为最终资源名（分隔符 `:`，跳过空白键段）；`DefaultResourceNameResolver` 只拼接键段，`NamespacedResourceNameResolver` 在键段前注入命名空间，解析结果必须是非空白前缀。
 - 其它基础能力：`RestClientProperties` 提供连接/读取超时的配置默认值与约束；`MapStructConfig` 提供组件模型为 Spring、未映射目标字段按 ERROR 校验的公共 Mapper 配置。
 
 [模块目录](../framework-core/) · 扩展实现 [`framework-starter-autoconfigure`](../../framework-starter/docs/SCOPE.md#framework-starter-autoconfigure)、[`framework-starter-webmvc`](../../framework-starter/docs/SCOPE.md#framework-starter-webmvc)、[`framework-starter-webflux`](../../framework-starter/docs/SCOPE.md#framework-starter-webflux)
@@ -75,7 +75,7 @@
 ### `framework-domain`
 
 - 提供领域 ID、聚合根、领域事件、领域事件存储端口和 Repository 契约。
-- `EntityId` 是按值判等的强类型 ID 基类，构造时先用 `normalize(value)` 规范化，再调用 `validate()` 校验。默认保留原值，具体约束和业务异常由使用方定义；`AggregateRoot` 表达聚合根身份；`Repository` 声明 `nextId`、`save`、`findById`、`existsById` 仓储契约。
+- `EntityId` 是按值判等的强类型 ID 基类，构造时先用 `normalize(value)` 规范化，再调用 `validate()` 校验。默认保留原值，具体约束和业务异常由使用方定义；`AggregateRoot` 表达聚合根身份；`Repository` 声明 `nextId`、`save`、`findById`、`existsById` 仓储契约。`existsById` 要求非空 ID，`findById` 未命中时返回 `Optional.empty()`，返回 `null` 属于实现违约。
 - 原始 `DomainEvent` 只表达已经发生的业务事实，不携带持久化记录 ID，也不依赖 ID 生成端口；EventStore 在构造持久化 Envelope 时分配事件记录 ID。
 - 领域事件的 `occurredAt` 使用 `Instant`，由事件创建者显式传入，`AbstractDomainEvent` 在构造时拒绝缺失，不在事件模型内部获取当前时间；事件类型默认取类名。
 - `DomainEventStore` 是领域事件追加端口；`DomainEffect` 表达携带领域事件的处理效果，`getEvents()` 委托给原有的 `events()`。
@@ -84,7 +84,7 @@
 
 ### `framework-id`
 
-- 提供通用 `IdGenerator<T>`、`LongIdGenerator` 发号抽象，按 generator name 取号，不绑定 JDBC、Zookeeper 或其他运行技术。
+- 提供通用 `IdGenerator<T>`、`LongIdGenerator` 发号抽象，按稳定、非空白的 generator name 取号，不绑定 JDBC、Zookeeper 或其他运行技术。
 - 每个聚合根使用独立 generator name；领域事件 ID 适配同样使用独立 generator name。
 
 [模块目录](../framework-id/) · 扩展实现 [`framework-starter-id-cosid`](../../framework-starter/docs/SCOPE.md#framework-starter-id-cosid)
@@ -99,9 +99,10 @@
 
 ### `framework-lock`
 
-- 提供与存储技术无关的锁上下文、锁执行器和锁提供者抽象。
+- 锁适配器的配置错误统一使用 [FrameworkError.CONFIGURATION_INVALID](TECH.md#框架错误归属)（`100004`）。显式传入配置冲突的诊断消息，对外返回 `FRAMEWORK: Invalid configuration`。
+- 提供与存储技术无关的锁上下文、锁执行器和锁提供者抽象。应用通过注入使用。接口实现通过 `Require` 执行技术检查，无需 Spring 方法代理或 Bean Validation。
 - `LockContext` 提供锁上下文：构造时校验等待时间（非空、非负，最大为 `Long.MAX_VALUE` 纳秒，缺省零等待）与锁键段（非空、无空白项），非法输入直接拒绝。
-- `LockProvider` 把锁键段解析为 JDK `Lock`；`LockExecutor` 负责获取、执行和释放锁，支持有返回值与无返回值回调，未获取到锁时通过空 Optional 或 false 表示未执行；`DefaultLockExecutor` 为默认实现。
+- `LockProvider` 在归一化前拒绝空数组、缺失或空白键段，返回非空 JDK `Lock`；`LockExecutor` 负责获取、执行和释放锁，支持有返回值与无返回值回调，未获取到锁时通过空 Optional 或 false 表示未执行；`DefaultLockExecutor` 为默认实现。
 - `Callable` 必须返回非空值。只有未获锁时才返回空 `Optional`。回调返回 `null` 时，默认执行器释放锁并抛出 `FrameworkException`（`100002`）。此时回调已经运行，不能按未获锁重试。无返回值操作使用 `ThrowingRunnable`，成功执行返回 `true`。
 - 默认执行器在回调结束后释放锁。仅释放失败时直接抛出释放异常。回调或返回值检查与释放同时失败时，遵循 JDK 的异常抑制规则。通常保留前者为主异常，可通过 `getSuppressed()` 查看释放异常。若两次抛出同一个异常实例，JDK 禁止自抑制，会抛出 `IllegalArgumentException`。
 - `LockContext` 在构造时复制键段数组，`lockNames()` 和 `getLockNames()` 每次均返回副本。
@@ -154,11 +155,15 @@
 ### `framework-message`
 
 - 提供通用消息契约、统一消息 header、分区选择和消息能力抽象。
-- 系统间集成事件使用 `IntegrationEvent`，必须携带 `eventId`、`eventType`、`occurredAt`、`aggregateType` 和 `aggregateId`；其中 `occurredAt` 使用 `Instant`，`eventType` 默认取类名。
+- 系统间集成事件实现 `IntegrationEvent<T>`。可直接使用 [`DefaultIntegrationEvent<T>`](../framework-message/src/main/java/com/cloud/framework/message/integration/DefaultIntegrationEvent.java)，也可用自定义 record 或普通类扩展顶层属性。实现六个访问器 `eventId()`、`eventType()`、`occurredAt()`、`aggregateType()`、`aggregateId()`、`payload()`，接口提供同值的默认 JavaBean getter。默认 record 仅浅不可变，调用方须保持非空业务载荷稳定。
+- 可靠 Outbox 使用 `PartitionedOperations` 发送持久化的完整事件 JSON。所有分区发送都要求中间件确认。单条确认或整批全部确认后才能正常返回。发送失败或结果未知时抛出异常，已成功的消息可能重复投递。
 - 事件创建方保证 `eventId` 全局唯一，发布及写入期间保持事件稳定。字段要求见[共享协议](PROTOCOL.md#集成事件头和分区键)。
-- `IntegrationEventPublisher.publishAll` 默认实现先校验整个非空批次，再按输入顺序逐条发布。发现无效事件时不发送任何一条。发送过程中抛出的异常直接传播，后续事件停止发送，已发事件不会自动撤回。
-- `IntegrationEventOutbox.appendAll` 每批只接收同一聚合类型和 ID 的事件，保留输入顺序。适配器负责校验聚合归属，使用方和适配器共同保证业务写入与可靠 Outbox 追加处于同一事务。
+- `publishAll` 和 `appendAll` 通过 [@SingleAggregateType](../framework-message/src/main/java/com/cloud/framework/message/integration/validation/SingleAggregateType.java) 要求批内 `aggregateType` 完全相同。不同 `aggregateId` 可以路由到不同分区，允许混合事件类型和载荷类型。
+- 通过依赖注入获取启用[方法校验](TECH.md#事件完整性校验)的发布和追加端口。代理先校验整个非空批次，`IntegrationEventPublisher.publishAll` 默认实现按输入顺序逐条发布。发现无效事件时不发送任何一条。发送过程中抛出的异常直接传播，后续事件停止发送，已发事件不会自动撤回。
+- `IntegrationEventOutbox.appendAll` 与批量发布遵循相同的聚合类型约束，保留输入顺序。适配器负责校验批次，使用方和适配器共同保证业务写入与可靠 Outbox 追加处于同一事务。
 - 生产者和消费者遵守[集成事件头和分区键](PROTOCOL.md#集成事件头和分区键)约定。业务事件的内容和版本由事件定义方维护。
+- [PartitionedOperations](../framework-message/src/main/java/com/cloud/framework/message/PartitionedOperations.java) 的单条和批量核心方法只声明来源类型 `T`。按目的地、来源（批量为列表）、正文、消息头、分区参数提取函数的顺序传参。三参和四参重载以来源本身为正文。自定义实现须实现两个五参方法并重新编译。详见[分区发送](TECH.md#分区发送)。
+- 分区与延迟发送端口由受管实现启用方法校验，批量重载要求非空列表且每个元素非空。普通正文不级联校验业务属性。提取值由适配器检查。确认与路由结果见[消息错误码](TECH.md#分区发送确认)。
 - 分区选择通过 `MessageQueueSelector` 表达，内置哈希取模（`HashMessageQueueSelector`）与一致性哈希（`ConsistentHashMessageQueueSelector`）实现；分区和延迟消息分别通过 `PartitionedOperations`、`DelayedOperations` 表达，不绑定 RabbitMQ、RocketMQ 或 Kafka。
 - 消息转换默认名称由 `MessageConverterNames` 声明。
 

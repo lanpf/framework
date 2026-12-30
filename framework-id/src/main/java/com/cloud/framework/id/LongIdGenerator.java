@@ -7,7 +7,7 @@ public interface LongIdGenerator extends IdGenerator<Long> {
     Long nextId(String name);
 
     default long nextLongId(String name) {
-        Long id = nextId(name);
+        Long id = nextId(Require.notBlank(name, "generator name must not be blank"));
         Require.state(id != null, "nextId must not return null");
         return id;
     }

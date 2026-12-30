@@ -1,22 +1,32 @@
 package com.cloud.framework.message.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
+import com.cloud.framework.kernel.error.FrameworkException;
 import org.junit.jupiter.api.Test;
 
 class MessageErrorTest {
 
     @Test
-    void shouldKeepPublishedErrorCodesStable() {
-        assertThat(MessageError.PUBLISHER_CONFIRM_REQUIRED.getErrorCode()).isEqualTo("100400");
-        assertThat(MessageError.PUBLISHER_CONFIRM_INTERRUPTED.getErrorCode()).isEqualTo("100401");
-        assertThat(MessageError.PUBLISHER_CONFIRM_TIMEOUT.getErrorCode()).isEqualTo("100402");
-        assertThat(MessageError.PUBLISHER_CONFIRM_FAILED.getErrorCode()).isEqualTo("100403");
-        assertThat(MessageError.MESSAGE_RETURNED.getErrorCode()).isEqualTo("100404");
-        assertThat(MessageError.PARTITION_KEY_MISSING.getErrorCode()).isEqualTo("100405");
-        assertThat(MessageError.CONFIGURATION_INVALID.getErrorCode()).isEqualTo("100406");
-        assertThat(MessageError.DESTINATION_NOT_CONFIGURED.getErrorCode()).isEqualTo("100407");
-        assertThat(MessageError.DELAY_INVALID.getErrorCode()).isEqualTo("100408");
-        assertThat(MessageError.DELAY_OUT_OF_RANGE.getErrorCode()).isEqualTo("100409");
+    void shouldReserveMessageCodesForConfirmationAndRoutingOutcomes() {
+        assertThat(MessageError.values())
+                .extracting(MessageError::name, MessageError::errorCode, MessageError::message)
+                .containsExactly(
+                        tuple("SEND_CONFIRMATION_INTERRUPTED", "100400", "Message send confirmation was interrupted"),
+                        tuple("SEND_CONFIRMATION_TIMEOUT", "100401", "Message send confirmation timed out"),
+                        tuple("SEND_CONFIRMATION_FAILED", "100402", "Message send confirmation failed"),
+                        tuple("MESSAGE_UNROUTABLE", "100403", "Message could not be routed")
+                );
+    }
+
+    @Test
+    void shouldKeepTransportDetailsOutOfPublicMessages() {
+        for (MessageError error : MessageError.values()) {
+            FrameworkException failure = new FrameworkException(error, "Transport diagnostic");
+            assertThat(failure.getErrorCode()).isEqualTo(error.errorCode());
+            assertThat(failure.getErrorMessage()).isEqualTo("FRAMEWORK: " + error.message());
+            assertThat(failure).hasMessage("Transport diagnostic");
+        }
     }
 }

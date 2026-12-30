@@ -13,6 +13,7 @@
 - **TEST-LOCATION-001** **[REQUIRED][BASELINE]** — Keep unit and module contract tests in the tested module's `src/test`.
 - **TEST-BEHAVIOR-001** **[REQUIRED][BASELINE]** — Verify observable behavior and public contracts rather than unnecessary implementation details.
 - **TEST-MOCK-001** **[REQUIRED][BASELINE]** — In unit tests, mock only injected external collaborators; do not partially mock or spy on the subject under test.
+- **TEST-MANAGED-UNIT-001** **[REQUIRED][TOPIC]** — Isolated logic tests may construct the subject directly. Verify proxy-dependent validation, transactions and auditing through real container entry points. Direct calls or manual validation cannot prove interception.
 
 ## Structure and naming
 
@@ -30,3 +31,5 @@
 
 - **TEST-CONTRACT-BEHAVIOR-001** **[REQUIRED][TOPIC]** — For new or changed public contracts, cover affected normal results, boundary inputs and failures close to the implementation. Assert both expected and prohibited side effects. Use integration tests for real wiring or collaboration across module implementations.
 - **TEST-CONTRACT-STABILITY-001** **[REQUIRED][TOPIC]** — Assert stable protocol values such as published error codes against independent literals or published fixtures. Do not derive expectations from the same enum, constant or generator as the actual result.
+- **TEST-PORT-VALIDATION-001** **[REQUIRED][TOPIC]** — Test ordinary technical implementations without Spring method proxies or a Provider for valid calls, invalid arguments, dynamic results and state errors. Check inherited, overloaded and element constraints and absence of redeclarations for declarative ports.
+- **TEST-ERROR-REGISTRY-001** **[REQUIRED][TOPIC]** — Check codes and public messages against independent literals. Verify cross-module uniqueness, ranges, first codes ending in `0`, general `*_INVALID` placement and published exceptions. Cover reserved-slot collisions, preserved mappings and diagnostic isolation.

@@ -1,6 +1,5 @@
 package com.cloud.framework.core.request;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -10,7 +9,6 @@ import lombok.Setter;
 @NoArgsConstructor
 public class AuthenticatedSessionClientAppRequest extends AuthenticatedSessionAppRequest implements ClientContext {
 
-    @NotBlank
     private String clientId;
 
     public AuthenticatedSessionClientAppRequest(

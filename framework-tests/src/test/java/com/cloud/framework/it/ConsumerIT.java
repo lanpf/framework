@@ -47,11 +47,10 @@ class ConsumerIT {
         }
         assertEquals(modules, samples);
         Set<String> features = values(CONSUMERS.resolve("pom.xml"), "/project/profiles/profile/modules/module");
-        assertEquals(Set.of("hash", "mapper", "lock-validation", "message-validation"), features);
+        assertEquals(Set.of("hash", "mapper", "core-validation", "message-validation"), features);
         for (String feature : features) {
             String module = switch (feature) {
-                case "mapper" -> "framework-core";
-                case "lock-validation" -> "framework-lock";
+                case "mapper", "core-validation" -> "framework-core";
                 default -> "framework-message";
             };
             tests.add(dynamicTest(feature, () -> verify("framework-dependencies", feature, module, true)));
@@ -94,7 +93,12 @@ class ConsumerIT {
     private static Path artifact(String module) throws Exception {
         Path directory = REPOSITORY.resolve(module).resolve(VERSION);
         String base = module + "-" + VERSION;
-        assertEquals(Set.of(module), values(directory.resolve(base + ".pom"), "/project/artifactId"));
+        Path pom = directory.resolve(base + ".pom");
+        assertEquals(Set.of(module), values(pom, "/project/artifactId"));
+        if (module.equals("framework-lock")) {
+            assertEquals(Set.of("framework-kernel"),
+                    values(pom, "/project/dependencies/dependency[not(scope='test')]/artifactId"));
+        }
         Path jar = directory.resolve(base + ".jar");
         assertTrue(Files.isRegularFile(jar), jar.toString());
         return jar;

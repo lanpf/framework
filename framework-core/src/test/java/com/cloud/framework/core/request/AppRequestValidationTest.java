@@ -2,8 +2,7 @@ package com.cloud.framework.core.request;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.List;
 import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator;
 import org.junit.jupiter.api.Test;
 
@@ -48,6 +47,16 @@ class AppRequestValidationTest {
     }
 
     @Test
+    void shouldDeclareEachInheritedConstraintOnce() {
+        for (Class<?> type : List.of(ClientAppRequest.class, AuthenticatedSessionAppRequest.class,
+                AuthenticatedSessionClientAppRequest.class)) {
+            validator.getConstraintsForClass(type).getConstrainedProperties().forEach(property ->
+                    assertThat(property.getConstraintDescriptors())
+                            .as("%s.%s", type.getSimpleName(), property.getPropertyName()).hasSize(1));
+        }
+    }
+
+    @Test
     void shouldAcceptFullyPopulatedCombinedRequest() {
         AuthenticatedSessionClientAppRequest request =
                 new AuthenticatedSessionClientAppRequest("app", "ios", "1.0.0", "u-1", "s-1", "app-store");
@@ -55,9 +64,9 @@ class AppRequestValidationTest {
         assertThat(validator.validate(request)).isEmpty();
     }
 
-    private Set<String> violationPaths(Object request) {
+    private List<String> violationPaths(Object request) {
         return validator.validate(request).stream()
                 .map(violation -> violation.getPropertyPath().toString())
-                .collect(Collectors.toSet());
+                .toList();
     }
 }

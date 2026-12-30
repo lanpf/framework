@@ -33,7 +33,7 @@ class RequireTest {
 
         @Override
         public int getLocalCode() {
-            return 101;
+            return 100;
         }
 
         @Override
@@ -243,6 +243,22 @@ class RequireTest {
         FrameworkException failure = new FrameworkException(FrameworkError.ILLEGAL_STATE);
 
         assertThatThrownBy(() -> Require.state(false, () -> failure)).isSameAs(failure);
+    }
+
+    @Test
+    void shouldClassifyMissingDependenciesAndInvalidSettingsOnlyOnFailure() {
+        Object provider = new Object();
+        Supplier<FrameworkException> missing = () -> FrameworkException.dependencyMissing("Clock bean is missing");
+        assertThat(Require.notNull(provider, missing)).isSameAs(provider);
+        assertThatThrownBy(() -> Require.notNull(null, missing))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100003")
+                .hasMessage("Clock bean is missing");
+        assertThatThrownBy(() -> Require.state(false,
+                () -> FrameworkException.configurationInvalid("Timeout must be positive")))
+                .isInstanceOf(FrameworkException.class)
+                .hasFieldOrPropertyWithValue("errorCode", "100004")
+                .hasMessage("Timeout must be positive");
     }
 
     @Test

@@ -17,9 +17,9 @@
 
 | 使用路径 | 编译与运行条件 |
 | --- | --- |
-| `framework-message` 的 `IntegrationEventPublisher` | 只调用端口时不需要 Guava 或校验实现。未启用方法校验时，适配器仍须执行[事件完整性校验](#事件完整性校验)。 |
+| `framework-message` 的 `IntegrationEventPublisher` | 事件端口不依赖 Guava。应用需提供 Bean Validation 实现并启用[方法校验](#事件完整性校验)。 |
 | `ConsistentHashMessageQueueSelector.select` | 运行时调用 Guava 的 `Hashing`，消费方显式声明 `com.google.guava:guava`。只调用选择器时可用 runtime 作用域。 |
-| message、lock、core 的校验 | 编译使用校验注解的代码及运行时解析约束需要 `jakarta.validation:jakarta.validation-api`。执行校验还需要实现，例如 `org.hibernate.validator:hibernate-validator`。core 的 `RestClientProperties` 和 lock 的 `LockContext` 使用该实现专有的 `@DurationMin`。方法校验须通过代理或显式调用 `ExecutableValidator`。 |
+| message、core 的校验 | 编译使用校验注解的代码及运行时解析约束需要 `jakarta.validation:jakarta.validation-api`。执行校验还需要实现，例如 `org.hibernate.validator:hibernate-validator`。core 的 `RestClientProperties` 使用该实现专有的 `@DurationMin`。方法校验须通过代理或显式调用 `ExecutableValidator`。 |
 | core 的 `MapStructConfig` | 消费方编译时声明 `org.mapstruct:mapstruct`，在注解处理路径提供同版本的 `org.mapstruct:mapstruct-processor`。生成类使用 Spring 组件模型，编译和容器装配需有 `org.springframework:spring-context`。处理器无需进入运行类路径。 |
 
 例如，已导入 `framework-dependencies` 的消费工程使用一致性哈希时，在 `dependencies` 中加入以下声明。
@@ -36,7 +36,7 @@
 </dependency>
 ```
 
-[消费样例](../framework-tests/src/it/consumers/)使用 Hibernate Validator 的 `ParameterMessageInterpolator`，无需 EL。若使用默认插值器，由消费方或容器提供兼容的 Jakarta EL 实现。
+[请求属性校验](../framework-tests/src/it/consumers/core-validation/src/main/java/Probe.java)与[消息方法校验](../framework-tests/src/it/consumers/message-validation/src/main/java/Probe.java)使用 Hibernate Validator 的 `ParameterMessageInterpolator`，无需 EL。若使用默认插值器，由消费方或容器提供兼容的 Jakarta EL 实现。
 
 ### 独立消费验证
 
@@ -136,18 +136,49 @@ void recordIgnored(long batchSize) {
 ## 契约与运行时适配
 
 - HTTP 绑定分两步完成。Web Starter 先反序列化请求，再回填可信上下文并触发校验。core 只定义可绑定类型和[共享请求头](PROTOCOL.md#http-请求头)。
-- 锁方法的参数约束由接口声明。Bean Validation 用 `@NotEmpty` 校验键段数组，`LockContext` 在复制后逐项拒绝空白或缺失的键段。`@NotBlank` 直接标在可变参数上会对整个数组求值。构造器和执行器保留显式检查，覆盖无代理调用。
+- `ClientContext` 和 `AuthenticatedSessionContext` 在 Getter 声明属性约束。实现类不重复标记字段。校验结果按实际违规条目检查，不能先按路径去重。`AppRequest.appId` 保留自身约束。
+- `RequestHeader` 注册表的名称非法或忽略大小写后冲突属于静态声明错误（`100004`）。运行时传入非法名称使用 `100001`，空引用和合法但未登记的名称仍允许查询未命中。
+- [锁独立消费样例](../framework-tests/src/it/consumers/lock/src/main/java/Probe.java)仅使用 lock、kernel 和 JDK。`LockContext` 在构造时检查等待时间，复制数组后逐项检查键段。执行器在获取锁前检查上下文和回调。自定义 `LockProvider` 也可能被直接调用，必须在资源名归一化前拒绝无效键段。
 - 锁执行器将键段交给 `LockProvider`，由适配器解析实际资源名。仅在获锁后，执行器才将 `lock::unlock` 绑定到私有的 `LockRelease` 接口（继承 `AutoCloseable`），并在 `try-with-resources` 中执行回调和返回值检查。退出作用域时由当前线程释放锁，遵循[默认执行器的异常处理约定](SCOPE.md#framework-lock)。这样 lock 无需依赖 core 或 Redis 客户端。
 - 原始领域事件通过 `DomainEventStore` 追加，由 EventStore 适配器在构造持久化信封时分配记录 ID。集成事件由独立的 message 契约表达，业务写入和 Outbox 的事务协作由使用方与适配器完成。
 - audit 仅依赖 JDK。声明解析、调用拦截和记录构造的设计见 [Starter 方法审计](../../framework-starter/docs/TECH.md#actuator-方法审计)。
 
+## 分区发送
+
+`PartitionedOperations` 和 `DelayedOperations` 的所有重载在接口上声明参数约束。通过注入的 `@Validated` 实现调用，方法校验先检查目的地、非空来源或正文及各提取函数。批量参数用 `@NotEmpty List<@NotNull T>`，空元素保留违规索引。普通消息不级联到业务属性。实现不得重复声明约束，也不能依靠重载间的自调用触发校验。
+
+[分区选择器](../framework-message/src/main/java/com/cloud/framework/message/support/MessageQueueSelector.java) 是普通 Java 抽象，无需方法校验。两种算法先用 `Require` 检查分区数为正，再解析直接键或消息头。缺失键和非法分区数均为 `100001`，不改变哈希或路由规则。
+
+`convertAndSend` 和 `convertAndSendBatch` 的 `Function<? super T, ?> payloadSupplier` 可以返回与来源不同类型的正文。便捷重载使用 `Function.identity()`。每次发送尝试按输入位置分别将同一原始来源传给三个提取函数，每个函数最多执行一次。来源、正文和分区参数均不得为 null，消息头为 null 表示无自定义头。
+
+首次发送前完成整批提取、结果检查、[分区键解析](PROTOCOL.md#集成事件头和分区键)、路由及可预先完成的转换。准备失败时零发送。开始投递后可能部分成功，重试须处理重复消息。
+
+## 分区发送确认
+
+`PartitionedOperations` 由适配器保障确认，调用方以正常返回为成功依据。客户端排队不算确认，发送确认也不代表消费完成。批量准备失败时零发送，开始发送后不保证原子性。中断须恢复线程标记，未知结果按失败处理，重试时应考虑重复投递。
+
+[MessageError](../framework-message/src/main/java/com/cloud/framework/message/error/MessageError.java) 只定义下列四项中间件结果。消息模块使用前缀 `100`、本地码段 `400–419`，其余 `404–419` 保留。
+
+| 完整码 | 错误 | 标准消息 |
+| --- | --- | --- |
+| `100400` | `SEND_CONFIRMATION_INTERRUPTED` | Message send confirmation was interrupted |
+| `100401` | `SEND_CONFIRMATION_TIMEOUT` | Message send confirmation timed out |
+| `100402` | `SEND_CONFIRMATION_FAILED` | Message send confirmation failed |
+| `100403` | `MESSAGE_UNROUTABLE` | Message could not be routed |
+
+适配器按[通用错误](#框架错误归属)处理其他技术故障。必需组件缺失使用 `100003`，确认机制未正确启用、目的地未配置或静态延迟配置非法使用 `100004`。调用方提供的提取函数返回非法正文、分区键或延迟（缺失、负值、超出支持范围）使用 `100001`。选择器返回越界分区等依赖结果违约使用 `100002`。方法约束违规保留原始路径和索引。诊断信息不得替换标准消息。
+
 ## 事件完整性校验
 
-`IntegrationEvent` 的 getter 声明字段约束。发布和 Outbox 接口在参数上声明级联校验，批量参数分别约束容器、元素及元素内部字段。运行环境需要实际启用方法校验，不能依靠普通 Java 调用自动触发注解。
+可靠 Outbox 检查快照后直接将持久化记录作为来源，逐条通过 `convertAndSend` 提取正文、身份头和分区键。每次发送前检查剩余租约和预算。只有全部确认成功后才能提交完成状态。分区适配器负责落实确认契约，缺少确认能力时禁止启用可靠发布。
 
-无方法校验的适配器在首次副作用前调用 [IntegrationEventValidator](../framework-message/src/main/java/com/cloud/framework/message/integration/IntegrationEventValidator.java) 的 `validate(event)` 或 `validateBatch(events)`。覆盖 `publishAll` 的实现也需执行整批检查。默认批量发布和消息头构造直接执行显式检查，非法输入抛出 `FrameworkException`（`100001`）。构造消息头时使用同一次读取并校验的身份字段，诊断只包含字段和约束。
+`IntegrationEvent<T>` 的默认 getter 委托给 record 风格访问器，属性约束只声明在 getter 上。`getPayload()` 使用 `@NotNull @Valid` 递归校验业务对象。扩展实现须保证两种访问方式返回一致。发布和 Outbox 接口在参数上声明级联校验，批量参数分别约束容器、元素及元素内部字段。运行环境需要实际启用方法校验，不能依靠普通 Java 调用自动触发注解。
 
-通用检查不限制不同事件的聚合归属。可靠 Outbox 适配器另行检查同一聚合并维护批次顺序，沿用自己的批次错误码。Broker 确认、重试和事务提交信号属于适配器。
+调用方注入启用方法校验的端口。代理在进入方法前检查整批，默认违规抛出 `ConstraintViolationException`。默认 `publishAll` 仅按序调用 `publish`，内部自调用不依赖再次拦截。消息头工具仅映射身份字段。
+
+`@SingleAggregateType` 逐项比较非空白聚合类型，比较状态仅保留在本次调用内。空批次、空元素与空白属性分别交给容器、元素和属性约束。入口聚合类型不一致保留约束违规。可靠 Outbox 适配器独立检查已保存信封及批次顺序。Broker 确认、重试和事务提交信号属于适配器。
+
+[独立消费校验](../framework-tests/src/it/consumers/message-validation/src/main/java/Probe.java) 使用 Bean Validation 的方法校验入口验证发布和追加契约。相同聚合类型允许不同聚合 ID 和载荷类型。跨聚合类型、缺失载荷或业务对象违反嵌套约束时应报告违规。
 
 ## 审计快照与确认
 
@@ -157,15 +188,57 @@ void recordIgnored(long batchSize) {
 
 ## 技术校验
 
+普通抽象的默认方法校验自身的技术前提及依赖返回值。`LongIdGenerator.nextLongId` 拒绝空白或缺失的名称，`Repository.existsById` 拒绝空 ID（`100001`）。发号返回 null 或查询返回 null 而非 Optional 时使用 `100002`。领域标识的业务有效性仍由具体领域定义。
+
 `Require.notNull(value, message)` 直接检查空值，其他断言用它校验回调及错误供应器，避免递归调用。`BaseException` 和 `ErrorCodePrefix` 位于断言失败时构造异常和错误码的路径，保留直接空值检查，保持 `validation` 到 `error` 的单向依赖。请求头校验的诊断只描述格式和长度限制，不回显输入。
 
 ## 框架错误归属
 
 - 六位错误码的前三位按错误契约的所有者分配。`FRAMEWORK`（`100–199`）用于框架定义的错误，`EDGE`（`200–299`）用于网关及业务服务的入站 adapter 自己定义的接入错误，`SERVICE`（`300–899`）用于业务服务定义的领域、应用与基础设施错误。接入层返回框架或业务服务的错误时保留原码。
-- `FrameworkError` 只保留 `INTERNAL_ERROR`、`ILLEGAL_ARGUMENT`、`ILLEGAL_STATE` 三个跨能力通用错误。
-- 能够稳定识别和恢复的技术失败由能力所有者声明错误枚举，并统一通过 `FrameworkException` 抛出：Web 入口归 core，锁归 lock，消息归 message，Outbox 与事件存储归对应 starter，持久化能力归 persistence。
-- 框架本地码按能力分段：通用 `000-009`、Web `020-029`、锁 `300-319`、消息 `400-419`、Outbox `500-519`、事件存储 `520-539`、持久化 `600-619`。新增错误只在真实调用场景存在时追加。
+
+`framework-kernel` 的 [FrameworkError](../framework-kernel/src/main/java/com/cloud/framework/kernel/error/FrameworkError.java) 使用前缀 `100`，启用本地码 `000–006`，保留 `007–009`。对外消息在表中标准消息前加 `FRAMEWORK: `。
+
+| 完整码 | 错误 | 标准消息 | 使用场景 |
+| --- | --- | --- | --- |
+| `100000` | `INTERNAL_ERROR` | Internal error | 统一边界无法分类的内部故障 |
+| `100001` | `ILLEGAL_ARGUMENT` | Illegal argument | 非法技术入参或调用方提供的无效提取值 |
+| `100002` | `ILLEGAL_STATE` | Illegal state | 执行条件不成立或依赖返回值违约 |
+| `100003` | `DEPENDENCY_MISSING` | Missing dependency | 缺失必需的类、Bean 或 Provider |
+| `100004` | `CONFIGURATION_INVALID` | Invalid configuration | 已有组件的配置或静态声明非法 |
+| `100005` | `SERIALIZATION_FAILED` | Serialization failed | 对象写出为数据失败 |
+| `100006` | `DESERIALIZATION_FAILED` | Deserialization failed | 数据还原为对象失败 |
+
+[FrameworkException](../framework-kernel/src/main/java/com/cloud/framework/kernel/error/FrameworkException.java) 的七个同名小驼峰工厂均支持无参、诊断消息、诊断消息加原因。保留安全的原因链，内部诊断由 `getMessage()` 获取，对外使用 `getErrorMessage()`。请求正文解析和持久化信封损坏遵循各自协议。
+
+[Require](../framework-kernel/src/main/java/com/cloud/framework/kernel/validation/Require.java) 的普通参数检查使用 `illegalArgument`，状态检查的字符串重载使用 `illegalState`。其他语义通过供应器按需创建异常，成功时不调用供应器。调用方传入空供应器或供应器返回空异常均属于非法参数。
+
+```java
+Require.notNull(clock, () -> FrameworkException.dependencyMissing("Clock bean is missing"));
+Require.state(timeout > 0, () -> FrameworkException.configurationInvalid("Timeout must be positive"));
+```
+
+- 新错误枚举首项本地码以零结尾，有表示整体无效的通用 `*_INVALID` 时将其放在首位。不得调整已发布编号。
+- 能够稳定识别和恢复的技术失败由能力所有者声明错误枚举，并统一通过 `FrameworkException` 抛出。
 - 未分类的 JDK 或三方异常不在来源处无差别包装；统一边界记录后返回 `INTERNAL_ERROR`。框架技术异常在 Web 边界返回服务端错误和稳定枚举消息，不暴露调用点诊断文本。
+
+### 跨工程错误码登记
+
+两个工程共用 `FRAMEWORK` 前缀 `100`。下表登记三位本地码，完整错误码由 `BaseError` 生成。当前无已发布后停用的编号。新增能力错误前须同时核对两个工程的启用项与保留段。
+
+| 能力 | 所属模块 | 已启用 | 保留 |
+| --- | --- | --- | --- |
+| 通用技术错误 | `framework-kernel` | `000–006` | `007–009` |
+| Web 请求 | `framework-core` | `020–022` | `023–029` |
+| 锁 | `framework-lock` | 无 | `300–319` |
+| [消息发送结果](#分区发送确认) | `framework-message` | `400–403` | `404–419` |
+| [Outbox 信封](../../framework-starter/docs/TECH.md#outbox-错误分类) | `framework-starter-outbox` | `500` | `501–519` |
+| [领域事件存储](../../framework-starter/docs/TECH.md#技术接口校验与错误分类) | `framework-starter-domain-eventstore` | 无 | `520–539` |
+| [强制审计](../../framework-starter/docs/TECH.md#审计故障处理与限频) | `framework-starter-audit` | `540` | 无 |
+| 持久化 | `framework-persistence` | `600` | `601–619` |
+
+锁适配器发现静态配置冲突时调用 `FrameworkException.configurationInvalid(message)`，复用 `100004`。具体配置项只出现在内部诊断中。领域事件存储和审计快照写入 JSON 失败共用 `100005`，快照读取失败使用 `100006`。持久化 Outbox 信封违反完整性约束使用 `100500`。
+
+[Core 独立消费样例](../framework-tests/src/it/consumers/core/src/main/java/Probe.java)在两个版本入口下检查通用错误和请求错误到普通及分页响应的转换。全部能力的编号、归属、公开消息和保留段由 [starter 跨工程错误码验收](../../framework-starter/docs/TECH.md#跨工程错误码验收)统一核对。新增错误时同步更新本表和验收清单。framework 的构建保持独立。
 
 ## 异常与响应转换
 
@@ -183,7 +256,7 @@ void recordIgnored(long batchSize) {
 - 常量容器和纯静态工具类使用显式 final class 与 private 构造器，不用 Lombok 隐藏这一类简单结构。
 - HTTP 请求头由 `RequestHeader` 枚举声明规范 headerName；消息头单独维护线上键，二者不因形式统一而改名。枚举方法值不能用作 Java 注解的字符串编译期常量。
 - Header 名称比较键使用 Locale.ROOT 转小写，避免默认区域设置改变匹配结果。
-- `NamespacedResourceNameResolver` 在构造时通过 `Require.notNull` 校验解析器和载体，缺失时抛出错误码为 `100001` 的框架异常。命名空间值为空时由解析器决定回退策略。
+- `NamespacedResourceNameResolver` 在构造时通过 `Require.notNull` 校验解析器和载体，缺失时抛出错误码为 `100001` 的框架异常。命名空间值为空时由解析器决定回退策略。最终返回空白或 null 前缀属于非法状态（`100002`），避免生成错误的资源名。
 - 资源名解析支持注入命名空间与不注入命名空间两种策略，framework 内部不引入业务场景 KeyResolver 层级。
 - `Result<T>` 的 payload 为透明引用，框架不按运行时类型复制或转换，不声称其整体不可变；`PageResult`、`PagedList` 明确拥有列表容器，各自在构造边界完成不可修改浅复制。
 - 请求绑定与 Header 回填需要分步赋值，请求载体保持可变 JavaBean；具备完整状态的分页条件使用 record。此处只记录选型原因，通用类型选择政策由共享规范维护。

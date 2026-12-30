@@ -1,46 +1,54 @@
 package com.cloud.framework.message.integration;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-
 import java.io.Serializable;
 import java.time.Instant;
 
-public interface IntegrationEvent extends Serializable {
-    default String eventId() {
-        return getEventId();
-    }
+/** 只读事件契约。record 访问器提供属性值，JavaBean getter 承载属性约束。 */
+public interface IntegrationEvent<T> extends Serializable {
+    String eventId();
 
-    default String eventType() {
-        return getEventType();
-    }
+    /** 创建方显式指定的稳定业务类型，例如 order.created。 */
+    String eventType();
 
-    default Instant occurredAt() {
-        return getOccurredAt();
-    }
+    Instant occurredAt();
 
-    default String aggregateType() {
-        return getAggregateType();
-    }
+    String aggregateType();
 
-    default String aggregateId() {
-        return getAggregateId();
-    }
+    String aggregateId();
+
+    T payload();
 
     @NotBlank
-    String getEventId();
+    default String getEventId() {
+        return eventId();
+    }
 
     @NotBlank
     default String getEventType() {
-        return getClass().getSimpleName();
+        return eventType();
     }
 
     @NotNull
-    Instant getOccurredAt();
+    default Instant getOccurredAt() {
+        return occurredAt();
+    }
 
     @NotBlank
-    String getAggregateType();
+    default String getAggregateType() {
+        return aggregateType();
+    }
 
     @NotBlank
-    String getAggregateId();
+    default String getAggregateId() {
+        return aggregateId();
+    }
+
+    @NotNull
+    @Valid
+    default T getPayload() {
+        return payload();
+    }
 }

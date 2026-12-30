@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -28,11 +27,16 @@ public final class Require {
     public static <T> T satisfies(T value, Predicate<T> condition, Supplier<? extends BaseException> error) {
         notNull(condition, "condition must not be null");
         notNull(error, "error supplier must not be null");
-        return Optional.ofNullable(value).filter(condition).orElseThrow(() -> suppliedException(error));
+        if (value == null || !condition.test(value)) {
+            throw suppliedException(error);
+        }
+        return value;
     }
 
     public static void state(boolean condition, String errorMessage) {
-        state(condition, () -> FrameworkException.illegalState(errorMessage));
+        if (!condition) {
+            throw FrameworkException.illegalState(errorMessage);
+        }
     }
 
     public static void state(boolean condition, Supplier<? extends FrameworkException> error) {

@@ -8,6 +8,19 @@ import org.junit.jupiter.api.Test;
 
 class NamespacedResourceNameResolverTest {
 
+    @Test
+    void shouldRejectInvalidResolvedPrefixesButAllowFallbackForMissingNamespace() {
+        Namespaced carrier = () -> null;
+        for (String prefix : new String[]{null, "", " "}) {
+            ResourceNameResolver resolver = new NamespacedResourceNameResolver(ignored -> prefix, carrier);
+            assertThatThrownBy(() -> resolver.resolve("key"))
+                    .isInstanceOf(FrameworkException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", "100002");
+        }
+        assertThat(new NamespacedResourceNameResolver(ignored -> "fallback", carrier).resolve("key"))
+                .isEqualTo("fallback:key");
+    }
+
     private final NamespacedResourceNameResolver resolver = new NamespacedResourceNameResolver(
             Namespaced::getNamespace,
             () -> "order-service"

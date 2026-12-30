@@ -56,6 +56,16 @@ class RequestHeaderTest {
         }
     }
 
+    @Test
+    void shouldClassifyInvalidStaticNamesAsConfigurationFailures() {
+        for (String name : new String[]{null, "", "Bad:Name", "A".repeat(129)}) {
+            assertThatThrownBy(() -> RequestHeader.registeredName(name))
+                    .isInstanceOf(FrameworkException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", "100004")
+                    .hasMessage("Registered header name must be a valid HTTP token");
+        }
+    }
+
     @Test void shouldRejectInvalidHeaderNamesWithIllegalArgumentError() {
         for (String name : List.of("", " X-App-Id", "X-App-Id ", "X:App", "X-App\r\nId", "A".repeat(129))) {
             assertThatThrownBy(() -> RequestHeader.normalizeName(name))
