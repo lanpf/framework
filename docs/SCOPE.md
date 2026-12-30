@@ -70,7 +70,7 @@
 - 命名空间与资源命名：`Namespaced` 声明命名空间载体，载体必须非空，其命名空间值允许为空，`NamespaceResolver` 解析命名空间前缀，`ResourceNameResolver` 把业务键段解析为最终资源名（分隔符 `:`，跳过空白键段）；`DefaultResourceNameResolver` 只拼接键段，`NamespacedResourceNameResolver` 在键段前注入命名空间，解析结果必须是非空白前缀。
 - 其它基础能力：`RestClientProperties` 提供连接/读取超时的配置默认值与约束；`MapStructConfig` 提供组件模型为 Spring、未映射目标字段按 ERROR 校验的公共 Mapper 配置。
 
-[模块目录](../framework-core/) · 扩展实现 [`framework-starter-autoconfigure`](../../framework-starter/docs/SCOPE.md#framework-starter-autoconfigure)、[`framework-starter-webmvc`](../../framework-starter/docs/SCOPE.md#framework-starter-webmvc)、[`framework-starter-webflux`](../../framework-starter/docs/SCOPE.md#framework-starter-webflux)
+[模块目录](../framework-core/) · 扩展实现 [`framework-starter-autoconfigure`](../../framework-starter/docs/SCOPE.md#framework-starter-autoconfigure)、[`framework-starter-web`](../../framework-starter/docs/SCOPE.md#framework-starter-web)
 
 ### `framework-domain`
 

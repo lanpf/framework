@@ -15,7 +15,7 @@
 | `X-Session-Type` | [SessionType](../framework-core/src/main/java/com/cloud/framework/core/request/SessionType.java) | `HOST_SESSION` 为宿主登录会话，`BROWSER_SESSION` 为受限浏览器会话。缺失或未知值不得默认按宿主会话处理。 |
 | `X-Signature`、`X-Timestamp`、`X-Nonce`、`X-Credential-Id` | 签名相关字段 | 适用条件及签名算法见 [Gateway 协议](../../gateway/docs/PROTOCOL.md) |
 
-会话类型来自入口认证结果，按路由策略转发。字段登记本身不授予信任。可信上下文的写入、覆盖和校验职责见 [core 协作边界](SCOPE.md#framework-core)。HTTP 状态码和异常响应由 [WebMVC](../../framework-starter/docs/SCOPE.md#framework-starter-webmvc) 和 [WebFlux](../../framework-starter/docs/SCOPE.md#framework-starter-webflux) 适配器定义。
+会话类型来自入口认证结果，按路由策略转发。字段登记本身不授予信任。可信上下文的写入、覆盖和校验职责见 [core 协作边界](SCOPE.md#framework-core)。HTTP 状态码和异常响应由 [WebMVC](../../framework-starter/docs/SCOPE.md#spring-mvc) 和 [WebFlux](../../framework-starter/docs/SCOPE.md#spring-webflux) 适配器定义。
 
 ## 集成事件头和分区键
 
